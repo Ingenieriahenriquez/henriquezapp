@@ -59,6 +59,39 @@ function fmtHora12(t) {
   h = h % 12 || 12;
   return `${h}:${m[2]} ${suf}`;
 }
+// Selector de hora en formato 12 horas (hora, minutos y AM/PM). Guarda el valor como "HH:MM" en 24 horas.
+function HoraAMPM({ value, onChange }) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(value || ""));
+  const h24 = m ? parseInt(m[1], 10) : null;
+  const min = m ? m[2] : "";
+  const suf = h24 === null ? "" : h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 === null ? "" : String(h24 % 12 || 12);
+  const emitir = (h, mi, sf) => {
+    if (!h || !sf) { onChange(""); return; }
+    let hh = parseInt(h, 10) % 12;
+    if (sf === "PM") hh += 12;
+    onChange(String(hh).padStart(2, "0") + ":" + (mi || "00"));
+  };
+  const minutos = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"));
+  const sel = { flex: 1, minWidth: 0 };
+  return (
+    <div style={{ display: "flex", gap: 6 }}>
+      <select className="hw-input" style={sel} value={h12} onChange={(e) => emitir(e.target.value, min || "00", suf || "AM")}>
+        <option value="">--</option>
+        {Array.from({ length: 12 }, (_, i) => String(i + 1)).map((h) => <option key={h} value={h}>{h}</option>)}
+      </select>
+      <select className="hw-input" style={sel} value={min} onChange={(e) => emitir(h12 || "12", e.target.value, suf || "AM")}>
+        <option value="">--</option>
+        {minutos.map((x) => <option key={x} value={x}>{x}</option>)}
+      </select>
+      <select className="hw-input" style={{ ...sel, fontWeight: 700 }} value={suf} onChange={(e) => emitir(h12 || "12", min || "00", e.target.value)}>
+        <option value="">--</option>
+        <option value="AM">AM</option>
+        <option value="PM">PM</option>
+      </select>
+    </div>
+  );
+}
 // Convierte las fechas año-mes-día que aparezcan dentro de un texto a día/mes/año
 const fmtTexto = (t) => String(t || "").replace(/(\d{4})-(\d{2})-(\d{2})/g, "$3/$2/$1");
 function formatearFechaHora(iso) {
@@ -5320,9 +5353,12 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
     }
     limpiarFormHora();
   }
+  // Sube la página hasta el formulario cuando se pulsa el lápiz de un registro
+  function irAlFormulario(id) { setTimeout(() => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); }
   function abrirEditarHora(r) {
     if (r.pagoId) { alert("Estas horas ya fueron pagadas. Si necesita corregirlas, elimine primero el pago correspondiente."); return; }
     setEditHoraId(r.id); setREmpleadoId(r.empleadoId); setRFecha(r.fecha); setREntrada(r.entrada || ""); setRSalida(r.salida || ""); setRDescanso(String(r.descansoMin || 0)); setRNota(r.nota || ""); setRDiaExtra(!!r.diaExtra); setRTipoExtra(r.tipoDia || "finde"); setRMontoExtra(r.montoExtra ? String(r.montoExtra) : "");
+    irAlFormulario("form-horas");
   }
   function eliminarHora(r) {
     if (r.pagoId) { alert("Estas horas ya fueron pagadas. Elimine primero el pago si necesita quitarlas."); return; }
@@ -5372,6 +5408,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
     if (a.pagoId) { alert("Esta ausencia ya se incluyó en un pago. Si necesita corregirla, elimine primero el pago correspondiente."); return; }
     setEditAusId(a.id); setAEmpleadoId(a.empleadoId); setAFecha(a.fecha); setATipo(a.tipo || "Otro"); setACert(a.certificado || ""); setANota(a.nota || "");
     setAManual(true); setASePaga(!!a.sePaga);
+    irAlFormulario("form-ausencia");
   }
   function eliminarAusencia(a) {
     if (a.pagoId) { alert("Esta ausencia ya se incluyó en un pago. Elimine primero el pago si necesita quitarla."); return; }
@@ -5513,7 +5550,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
 
       {vista === "horas" && (
         <div>
-          <div className="hw-panel" style={{ padding: "12px 14px", marginBottom: 12 }}>
+          <div id="form-horas" className="hw-panel" style={{ padding: "12px 14px", marginBottom: 12, scrollMarginTop: 12 }}>
             <div style={{ fontWeight: 700, marginBottom: 8 }}>{editHoraId ? "Editar horas" : "Registrar entrada y salida"}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, alignItems: "end" }}>
               <FieldRow label="Empleado *">
@@ -5523,8 +5560,8 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
                 </select>
               </FieldRow>
               <FieldRow label="Fecha"><input className="hw-input" type="date" value={rFecha} onChange={(e) => cambiarFechaHora(e.target.value)} /></FieldRow>
-              <FieldRow label="Hora de entrada"><input className="hw-input" type="time" value={rEntrada} onChange={(e) => setREntrada(e.target.value)} /></FieldRow>
-              <FieldRow label="Hora de salida"><input className="hw-input" type="time" value={rSalida} onChange={(e) => setRSalida(e.target.value)} /></FieldRow>
+              <FieldRow label="Hora de entrada"><HoraAMPM value={rEntrada} onChange={setREntrada} /></FieldRow>
+              <FieldRow label="Hora de salida"><HoraAMPM value={rSalida} onChange={setRSalida} /></FieldRow>
               <FieldRow label="Descanso (min)"><input className="hw-input" type="number" value={rDescanso} onChange={(e) => setRDescanso(e.target.value)} /></FieldRow>
               <FieldRow label="Tipo de día">
                 <select className="hw-input" value={rDiaExtra ? rTipoExtra : "normal"} onChange={(e) => { const v = e.target.value; setRDiaExtra(v !== "normal"); if (v !== "normal") setRTipoExtra(v); }}>
@@ -5549,7 +5586,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
             <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>Escriba la hora real en que llegó y la hora en que se fue. Si el empleado está configurado para pagarle solo el tiempo trabajado, el día se calcula en proporción a las horas (horas ÷ jornada); si no, cuenta completo con 6 horas o más. Al pagar puede corregir los días a mano.</div>
           </div>
 
-          <div className="hw-panel" style={{ padding: "12px 14px", marginBottom: 12 }}>
+          <div id="form-ausencia" className="hw-panel" style={{ padding: "12px 14px", marginBottom: 12, scrollMarginTop: 12 }}>
             <div style={{ fontWeight: 700, marginBottom: 8 }}>{editAusId ? "Editar ausencia" : "Registrar ausencia (no vino a trabajar)"}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10, alignItems: "end" }}>
               <FieldRow label="Empleado *">
@@ -5875,7 +5912,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
                     Por defecto: Técnico RD$ 1,500 · Ayudante de técnico RD$ 1,000 · Colaborador RD$ 1,200 por día (sale solo al escribir el cargo). Puede cambiarlo a mano. {eEsHora ? "Si deja el pago por hora vacío, se calcula como el pago por día ÷ 8." : ""} Las horas se registran en la pestaña <b>Horas</b> (entrada y salida) y se pagan por semana.
                   </div>
                   <div style={grid2}>
-                    <FieldRow label="Hora de entrada acordada"><input className="hw-input" type="time" value={eHoraAcordada} onChange={(e) => setEHoraAcordada(e.target.value)} /></FieldRow>
+                    <FieldRow label="Hora de entrada acordada"><HoraAMPM value={eHoraAcordada} onChange={setEHoraAcordada} /></FieldRow>
                     <FieldRow label="Horas de la jornada"><input className="hw-input" type="number" value={eJornada} onChange={(e) => setEJornada(e.target.value)} placeholder="8" /></FieldRow>
                   </div>
                   <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13.5, margin: "4px 0 8px" }}>
