@@ -4381,7 +4381,7 @@ function Compras({ compras, setCompras, productos, setProductos }) {
   );
 }
 
-const CATEGORIAS_GASTO = ["Servicios (luz, agua, internet)", "Alquiler", "Nómina", "Combustible/Transporte", "Mantenimiento", "Impuestos", "Almuerzo", "Desayuno", "Cena", "Placeres", "Recarga paquetico", "Materiales ferreteros", "Préstamos diversos", "Herrería", "Otro"];
+const CATEGORIAS_GASTO = ["Servicios (luz, agua, internet)", "Alquiler", "Nómina", "Combustible/Transporte", "Mantenimiento", "Impuestos", "Almuerzo", "Desayuno", "Cena", "Placeres", "Recarga paquetico", "Materiales ferreteros", "Préstamos diversos", "Herrería", "Gomera", "Repuestos y accesorios", "Colegio Jefferson H.", "Escolares Jefferson", "Niño Jesús Jefferson", "Otros Jefferson", "Otro"];
 
 // Los gastos se agrupan en "cortes" mensuales que cierran el día 2 de cada mes:
 // un corte va del día 2 de un mes al día 1 del mes siguiente (inclusive). Esto se
@@ -4643,7 +4643,7 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
           {filtroCorte !== "todos" && <button className="hw-btn ghost small" onClick={() => setFiltroCorte("todos")}>Ver todos</button>}
         </div>
         <table className="hw-table">
-          <thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Método</th><th>Monto</th><th></th></tr></thead>
+          <thead><tr><th>Fecha</th><th>Lugar del consumo</th><th>Categoría</th><th>Método</th><th>Monto</th><th></th></tr></thead>
           <tbody>
             {[...gastosFiltrados].sort((a, b) => (b.creadoEn || "").localeCompare(a.creadoEn || "")).map((g) => (
               <tr key={g.id}>
@@ -4679,7 +4679,7 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
             </button>
             {avisoFoto && <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10, textAlign: "center" }}>{avisoFoto}</div>}
 
-            <FieldRow label="¿En qué se pagó? *"><input className="hw-input" value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Ej: Factura de luz de la oficina" /></FieldRow>
+            <FieldRow label="Lugar donde se hizo el consumo *"><input className="hw-input" value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Ej: Ferretería, supermercado, estación de combustible" /></FieldRow>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               <FieldRow label="Categoría">
                 <select className="hw-input" value={categoria} onChange={(e) => setCategoria(e.target.value)}>
