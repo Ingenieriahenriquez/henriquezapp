@@ -4741,7 +4741,23 @@ const tardanzaMin = (real, acordada) => (real && acordada ? Math.max(0, minutosD
 // Días que se pagan por un registro: proporcional al tiempo trabajado (horas ÷ jornada, máximo 1 día) o la regla de 6 horas
 const diasDelRegistro = (horas, emp) => (emp && emp.pagoProporcional !== false ? Math.round(Math.min(1, horas / (Number(emp.jornadaHoras) > 0 ? Number(emp.jornadaHoras) : 8)) * 100) / 100 : diasDeHoras(horas));
 // Un día extra (sábado, domingo, feriado) no entra en los días de la semana: se paga con un monto manual
-const horasPagoRegistro = (r) => (r.diaExtra ? 0 : Number(r.horas) || 0);
+// Las horas trabajadas después de esta hora se pagan como horas extra (135 %)
+const HORA_CORTE_EXTRA = "18:00";
+// Horas trabajadas después de la hora de corte (la salida puede pasar de medianoche)
+function horasDespuesDe(entrada, salida, corte) {
+  if (!entrada || !salida) return 0;
+  const m = (t) => { const [h, mi] = String(t).split(":"); return (parseInt(h, 10) || 0) * 60 + (parseInt(mi, 10) || 0); };
+  const ini = m(entrada); let fin = m(salida); if (fin <= ini) fin += 1440;
+  const desde = Math.max(ini, m(corte));
+  return fin > desde ? Math.round((fin - desde) / 60 * 100) / 100 : 0;
+}
+// Un registro puede ser: día normal, sábado (todas las horas dobles), o día extra / feriado (monto manual)
+const esSabadoReg = (r) => !r.diaExtra && r.tipoDia === "sabado";
+const horasExtraReg = (r) => (r.diaExtra || esSabadoReg(r) ? 0 : Math.min(Number(r.horas) || 0, horasDespuesDe(r.entrada, r.salida, HORA_CORTE_EXTRA)));
+const horasDoblesReg = (r) => (esSabadoReg(r) ? Number(r.horas) || 0 : 0);
+const horasOrdReg = (r) => (r.diaExtra || esSabadoReg(r) ? 0 : Math.round(((Number(r.horas) || 0) - horasExtraReg(r)) * 100) / 100);
+const horasPagoRegistro = horasOrdReg;
+const tipoDiaPorFecha = (f) => { const d = new Date((f || "") + "T12:00:00").getDay(); return d === 6 ? "sabado" : d === 0 ? "finde" : "normal"; };
 const esFinDeSemana = (fechaISO) => { const d = new Date((fechaISO || "") + "T12:00:00").getDay(); return d === 0 || d === 6; };
 const NOMBRE_DIA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const diasRegistro = (r) => (r.diasPago != null && r.diasPago !== "" ? Number(r.diasPago) : diasDeHoras(Number(r.horas) || 0));
@@ -4797,7 +4813,7 @@ function calcularPago(d) {
 const fmtRD = (n) => "RD$ " + Number(n || 0).toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 // Recibo de pago en PDF dibujado directamente (texto), liviano y rápido.
-function generarReciboNominaPDF(p, emp, negocio) {
+function generarReciboNominaPDF(p, emp, negocio, registros = []) {
   const pdf = new jsPDF({ unit: "mm", format: "letter" });
   const W = 215.9, M = 18;
   const num = (v) => Number(v) || 0;
@@ -4881,14 +4897,47 @@ function generarReciboNominaPDF(p, emp, negocio) {
     pdf.text("Saldo pendiente del préstamo: " + fmtRD(emp.prestamoSaldo), M, y); y += 6;
   }
   if (p.nota) { pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(90, 96, 108); pdf.text("Nota: " + p.nota, M, y, { maxWidth: W - 2 * M }); y += 7; }
+  // Detalle de las horas trabajadas, día por día
+  if (registros.length) {
+    const lista = [...registros].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    if (y > 200) { pdf.addPage(); y = 22; }
+    cab("DETALLE DE HORAS TRABAJADAS");
+    const cx = { fecha: M + 3, ent: M + 42, sal: M + 66, hor: M + 92, con: M + 105 };
+    pdf.setFont("helvetica", "bold"); pdf.setFontSize(8.5); pdf.setTextColor(90, 96, 108);
+    pdf.text("Fecha", cx.fecha, y); pdf.text("Entrada", cx.ent, y); pdf.text("Salida", cx.sal, y); pdf.text("Horas", cx.hor, y, { align: "right" }); pdf.text("Concepto", cx.con, y);
+    y += 5;
+    let tOrd = 0, tExt = 0, tDob = 0;
+    pdf.setFont("helvetica", "normal"); pdf.setFontSize(8.5); pdf.setTextColor(16, 24, 39);
+    lista.forEach((r) => {
+      if (y > 262) { pdf.addPage(); y = 22; }
+      const d = new Date(r.fecha + "T12:00:00");
+      const dia = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getDay()];
+      let concepto;
+      if (r.diaExtra) concepto = `${r.tipoDia === "feriado" ? "Feriado trabajado" : "Día extra"}: ${fmtRD(r.montoExtra)}`;
+      else if (esSabadoReg(r)) { concepto = "Sábado: horas dobles (200 %)"; tDob += num(r.horas); }
+      else {
+        const ex = horasExtraReg(r), ord = horasOrdReg(r);
+        tOrd += ord; tExt += ex;
+        concepto = ex > 0 ? `${ord} h ordinarias + ${ex} h extra (después de las 6:00 PM)` : "Horas ordinarias";
+      }
+      pdf.text(`${dia} ${fmtFecha(r.fecha)}`, cx.fecha, y); pdf.text(fmtHora12(r.entrada), cx.ent, y); pdf.text(fmtHora12(r.salida), cx.sal, y);
+      pdf.text(String(num(r.horas)), cx.hor, y, { align: "right" }); pdf.text(concepto, cx.con, y, { maxWidth: W - M - cx.con });
+      y += 5;
+    });
+    pdf.setDrawColor(190, 194, 202); pdf.setLineWidth(0.3); pdf.line(M, y - 2.5, W - M, y - 2.5);
+    pdf.setFont("helvetica", "bold"); pdf.setFontSize(8.5);
+    pdf.text(`Total: ${r2(tOrd)} h ordinarias · ${r2(tExt)} h extra (135 %) · ${r2(tDob)} h dobles (200 %)`, M + 3, y + 1.5);
+    y += 8;
+  }
   y = Math.max(y + 16, 236);
+  if (y > 255) { pdf.addPage(); y = 40; }
   pdf.setDrawColor(16, 24, 39); pdf.setLineWidth(0.3);
   pdf.line(M + 5, y, M + 70, y); pdf.line(W - M - 70, y, W - M - 5, y);
   pdf.setFont("helvetica", "normal"); pdf.setFontSize(9.5); pdf.setTextColor(16, 24, 39);
   pdf.text("Firma del empleado", M + 37.5, y + 5, { align: "center" });
   pdf.text("Por la empresa", W - M - 37.5, y + 5, { align: "center" });
   pdf.setFontSize(8); pdf.setTextColor(140, 146, 156);
-  pdf.text("Recibo generado por " + (negocio?.nombre || ""), W / 2, 270, { align: "center" });
+  pdf.text("Recibo generado por " + (negocio?.nombre || ""), W / 2, Math.max(270, y + 14), { align: "center" });
   return pdf;
 }
 
@@ -5023,8 +5072,9 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
   const [rSalida, setRSalida] = useState("17:00");
   const [rDescanso, setRDescanso] = useState("0");
   const [rNota, setRNota] = useState("");
-  const [rDiaExtra, setRDiaExtra] = useState(esFinDeSemana(hoy));
-  const [rTipoExtra, setRTipoExtra] = useState("finde");
+  const [rTipoDia, setRTipoDia] = useState(tipoDiaPorFecha(hoy));
+  const rDiaExtra = rTipoDia === "finde" || rTipoDia === "feriado";
+  const rTipoExtra = rTipoDia;
   const [repTipo, setRepTipo] = useState("Semanal");
   const [repRef, setRepRef] = useState(hoy);
   const [repEmp, setRepEmp] = useState("todos");
@@ -5146,9 +5196,11 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
   function resumenRegistro(empId, desde, hasta, pagoIdPermitido) {
     const regs = registroHoras.filter((r) => r.empleadoId === empId && r.fecha >= desde && r.fecha <= hasta && (!r.pagoId || r.pagoId === pagoIdPermitido));
     const horas = r2(regs.reduce((s2, r) => s2 + horasPagoRegistro(r), 0));
-    const dias = r2(regs.filter((r) => !r.diaExtra).reduce((s2, r) => s2 + diasRegistro(r), 0));
+    const dias = r2(regs.filter((r) => !r.diaExtra && !esSabadoReg(r)).reduce((s2, r) => s2 + diasRegistro(r), 0));
     const extra = r2(regs.filter((r) => r.diaExtra).reduce((s2, r) => s2 + n(r.montoExtra), 0));
-    return { regs, horas, dias, extra };
+    const hExt = r2(regs.reduce((s2, r) => s2 + horasExtraReg(r), 0));
+    const hDob = r2(regs.reduce((s2, r) => s2 + horasDoblesReg(r), 0));
+    return { regs, horas, dias, extra, hExt, hDob };
   }
   function resumenAusencias(empId, desde, hasta, pagoIdPermitido) {
     const lista = ausencias.filter((a) => a.empleadoId === empId && a.fecha >= desde && a.fecha <= hasta && (!a.pagoId || a.pagoId === pagoIdPermitido));
@@ -5173,6 +5225,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
       setPHora(String(n(emp.salarioHora) > 0 ? n(emp.salarioHora) : r2(tarifaDia / 8 * 100) / 100)); setPHOrd(String(r2(res.horas + aus.pagadas * jornada)));
       setPPeriodo(`Semana del ${fmtFecha(desde)} al ${fmtFecha(hasta)}`);
       setPBonos(res.extra ? String(res.extra) : "");
+      setPHExt(res.hExt ? String(res.hExt) : ""); setPHDob(res.hDob ? String(res.hDob) : "");
     } else {
       const ppy = PERIODOS_POR_ANIO[periodicidadDe(modalidad)] || 12;
       const mensual = emp.salarioMensual != null ? n(emp.salarioMensual) : n(emp.sueldo) * ppy / 12;
@@ -5196,6 +5249,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
       const res = resumenRegistro(empPago.id, pDesde, pHasta, editPagoId);
       const jornada = n(empPago.jornadaHoras) > 0 ? n(empPago.jornadaHoras) : 8;
       setPDias(String(r2(res.dias + aus.pagadas))); setPHOrd(String(r2(res.horas + aus.pagadas * jornada))); setPDiasAus(String(aus.pagadas));
+      setPHExt(res.hExt ? String(res.hExt) : ""); setPHDob(res.hDob ? String(res.hDob) : "");
       if (!pPeriodo.trim()) setPPeriodo(`Semana del ${fmtFecha(pDesde)} al ${fmtFecha(pHasta)}`);
     } else {
       setPDescAus(aus.noPagadas ? String(r2(aus.noPagadas * valorDiaEmpleado(empPago))) : ""); setPDiasAus(String(aus.noPagadas));
@@ -5326,16 +5380,17 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
   const empReg = empleados.find((e) => e.id === rEmpleadoId);
   const tardanzaReg = tardanzaMin(rEntrada, empReg?.horaAcordada);
   const diasBase = diasDelRegistro(horasRegistro, empReg);
-  const diasReg = rDiaExtra ? 0 : diasBase;
+  const diasReg = rDiaExtra || rTipoDia === "sabado" ? 0 : diasBase;
+  const extraReg = rDiaExtra || rTipoDia === "sabado" ? 0 : Math.min(horasRegistro, horasDespuesDe(rEntrada, rSalida, HORA_CORTE_EXTRA));
   const esFinSemanaReg = esFinDeSemana(rFecha);
-  function cambiarFechaHora(f) { setRFecha(f); if (!editHoraId) { setRDiaExtra(esFinDeSemana(f)); setRTipoExtra("finde"); } }
+  function cambiarFechaHora(f) { setRFecha(f); if (!editHoraId) setRTipoDia(tipoDiaPorFecha(f)); }
   function elegirEmpleadoHora(id) {
     setREmpleadoId(id);
     const emp = empleados.find((e) => e.id === id);
     if (emp && !editHoraId && emp.horaAcordada) setREntrada(emp.horaAcordada);
   }
   function limpiarFormHora() {
-    setEditHoraId(null); setRFecha(hoy); setREntrada("08:00"); setRSalida("17:00"); setRDescanso("0"); setRNota(""); setRDiaExtra(esFinDeSemana(hoy)); setRTipoExtra("finde"); setRMontoExtra("");
+    setEditHoraId(null); setRFecha(hoy); setREntrada("08:00"); setRSalida("17:00"); setRDescanso("0"); setRNota(""); setRTipoDia(tipoDiaPorFecha(hoy)); setRMontoExtra("");
   }
   function guardarHora() {
     const emp = empleados.find((e) => e.id === rEmpleadoId);
@@ -5344,7 +5399,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
     if (!rEntrada || !rSalida) { alert("Escribe la hora de entrada y la de salida."); return; }
     if (rDiaExtra && !(n(rMontoExtra) > 0)) { alert("Escribe cuánto se le va a pagar por este día extra."); return; }
     if (horasRegistro <= 0) { alert("Las horas trabajadas dan cero. Revisa la entrada, la salida y el descanso."); return; }
-    const datos = { empleadoId: emp.id, empleadoNombre: emp.nombre, fecha: rFecha, entrada: rEntrada, salida: rSalida, descansoMin: n(rDescanso), horas: horasRegistro, tardanzaMin: tardanzaReg, diasPago: diasReg, diaExtra: rDiaExtra, tipoDia: rDiaExtra ? rTipoExtra : "", montoExtra: rDiaExtra ? n(rMontoExtra) : 0, nota: rNota.trim() };
+    const datos = { empleadoId: emp.id, empleadoNombre: emp.nombre, fecha: rFecha, entrada: rEntrada, salida: rSalida, descansoMin: n(rDescanso), horas: horasRegistro, tardanzaMin: tardanzaReg, diasPago: diasReg, diaExtra: rDiaExtra, tipoDia: rTipoDia === "normal" ? "" : rTipoDia, montoExtra: rDiaExtra ? n(rMontoExtra) : 0, nota: rNota.trim() };
     if (editHoraId) {
       setRegistroHoras(registroHoras.map((r) => (r.id === editHoraId ? { ...r, ...datos } : r)));
     } else {
@@ -5357,7 +5412,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
   function irAlFormulario(id) { setTimeout(() => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); }
   function abrirEditarHora(r) {
     if (r.pagoId) { alert("Estas horas ya fueron pagadas. Si necesita corregirlas, elimine primero el pago correspondiente."); return; }
-    setEditHoraId(r.id); setREmpleadoId(r.empleadoId); setRFecha(r.fecha); setREntrada(r.entrada || ""); setRSalida(r.salida || ""); setRDescanso(String(r.descansoMin || 0)); setRNota(r.nota || ""); setRDiaExtra(!!r.diaExtra); setRTipoExtra(r.tipoDia || "finde"); setRMontoExtra(r.montoExtra ? String(r.montoExtra) : "");
+    setEditHoraId(r.id); setREmpleadoId(r.empleadoId); setRFecha(r.fecha); setREntrada(r.entrada || ""); setRSalida(r.salida || ""); setRDescanso(String(r.descansoMin || 0)); setRNota(r.nota || ""); setRTipoDia(r.diaExtra ? (r.tipoDia || "finde") : (r.tipoDia === "sabado" ? "sabado" : "normal")); setRMontoExtra(r.montoExtra ? String(r.montoExtra) : "");
     irAlFormulario("form-horas");
   }
   function eliminarHora(r) {
@@ -5374,12 +5429,14 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
     const aus0 = resumenAusencias(e.id, hDesde, hHasta);
     const horas = r2(regs.reduce((s2, r) => s2 + horasPagoRegistro(r), 0) + aus0.pagadas * (n(e.jornadaHoras) > 0 ? n(e.jornadaHoras) : 8));
     const aus = aus0;
-    const dias = r2(regs.filter((r) => !r.diaExtra).reduce((s2, r) => s2 + diasRegistro(r), 0) + aus.pagadas);
+    const dias = r2(regs.filter((r) => !r.diaExtra && !esSabadoReg(r)).reduce((s2, r) => s2 + diasRegistro(r), 0) + aus.pagadas);
+    const hExtP = r2(regs.reduce((s2, r) => s2 + horasExtraReg(r), 0));
+    const hDobP = r2(regs.reduce((s2, r) => s2 + horasDoblesReg(r), 0));
     const extraDias = r2(regs.filter((r) => r.diaExtra).reduce((s2, r) => s2 + n(r.montoExtra), 0));
     const modalidad = e.modalidad || e.periodicidad || "Quincenal";
     const tarifaDia = n(e.pagoDia) > 0 ? n(e.pagoDia) : tarifaDiaDe(e.cargo);
     const tarifaHora = n(e.salarioHora) > 0 ? n(e.salarioHora) : tarifaDia / 8;
-    const monto = r2((modalidad === "Por día" ? dias * tarifaDia : modalidad === "Por hora" ? horas * tarifaHora : 0) + extraDias);
+    const monto = r2((modalidad === "Por día" ? dias * tarifaDia : modalidad === "Por hora" ? horas * tarifaHora : 0) + ((modalidad === "Por día" || modalidad === "Por hora") ? hExtP * tarifaHora * RECARGO_EXTRA + hDobP * tarifaHora * RECARGO_DOBLE : 0) + extraDias);
     return { e, regs, horas, dias, modalidad, monto };
   }).filter((x) => x.regs.length > 0 || x.modalidad === "Por hora" || x.modalidad === "Por día");
   const totalPendientePagar = resumenPorEmpleado.reduce((s2, x) => s2 + x.monto, 0);
@@ -5420,11 +5477,11 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
 
   function descargarRecibo(p) {
-    const pdf = generarReciboNominaPDF(p, empleados.find((e) => e.id === p.empleadoId), negocio);
+    const pdf = generarReciboNominaPDF(p, empleados.find((e) => e.id === p.empleadoId), negocio, registroHoras.filter((r) => r.pagoId === p.id));
     pdf.save(`Recibo-nomina-${(p.empleadoNombre || "").replace(/\s+/g, "-")}-${p.fecha}.pdf`);
   }
   async function compartirRecibo(p) {
-    const pdf = generarReciboNominaPDF(p, empleados.find((e) => e.id === p.empleadoId), negocio);
+    const pdf = generarReciboNominaPDF(p, empleados.find((e) => e.id === p.empleadoId), negocio, registroHoras.filter((r) => r.pagoId === p.id));
     const nombre = `Recibo-nomina-${(p.empleadoNombre || "").replace(/\s+/g, "-")}-${p.fecha}.pdf`;
     try {
       const archivo = new File([pdf.output("blob")], nombre, { type: "application/pdf" });
@@ -5439,10 +5496,11 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
   const repEnRango = (f) => f >= repRango.desde && f <= repRango.hasta;
   const repEmpleados = empleados.filter((e) => repEmp === "todos" || e.id === repEmp);
   const jornadaDe = (e) => (e && n(e.jornadaHoras) > 0 ? n(e.jornadaHoras) : 8);
-  const horasExtraDe = (r, e) => (r.diaExtra ? 0 : Math.max(0, n(r.horas) - jornadaDe(e)));
+  const horasExtraDe = (r) => horasExtraReg(r);
   const repFilas = repEmpleados.map((e) => {
     const regs = registroHoras.filter((r) => r.empleadoId === e.id && repEnRango(r.fecha));
-    const normales = regs.filter((r) => !r.diaExtra);
+    const normales = regs.filter((r) => !r.diaExtra && !esSabadoReg(r));
+    const sabados = regs.filter(esSabadoReg);
     const extras = regs.filter((r) => r.diaExtra);
     const pagos = pagosNomina.filter((p) => p.empleadoId === e.id && repEnRango(p.fecha));
     const aus = ausencias.filter((a) => a.empleadoId === e.id && repEnRango(a.fecha));
@@ -5450,7 +5508,8 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
       e, regs, extras, pagos, aus,
       dias: r2(normales.reduce((s2, r) => s2 + diasRegistro(r), 0)),
       horas: r2(normales.reduce((s2, r) => s2 + n(r.horas), 0)),
-      horasExtra: r2(normales.reduce((s2, r) => s2 + horasExtraDe(r, e), 0)),
+      horasExtra: r2(normales.reduce((s2, r) => s2 + horasExtraDe(r), 0)),
+      horasDobles: r2(sabados.reduce((s2, r) => s2 + n(r.horas), 0)),
       feriados: extras.filter((r) => r.tipoDia === "feriado").length,
       findes: extras.filter((r) => r.tipoDia !== "feriado").length,
       montoExtras: r2(extras.reduce((s2, r) => s2 + n(r.montoExtra), 0)),
@@ -5460,11 +5519,11 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
     };
   }).filter((f) => f.regs.length || f.pagos.length || f.aus.length);
   const repTot = repFilas.reduce((t, f) => ({
-    dias: t.dias + f.dias, horas: t.horas + f.horas, horasExtra: t.horasExtra + f.horasExtra, feriados: t.feriados + f.feriados, findes: t.findes + f.findes,
+    dias: t.dias + f.dias, horas: t.horas + f.horas, horasExtra: t.horasExtra + f.horasExtra, horasDobles: t.horasDobles + f.horasDobles, feriados: t.feriados + f.feriados, findes: t.findes + f.findes,
     montoExtras: t.montoExtras + f.montoExtras, aus: t.aus + f.aus.length, ganado: t.ganado + f.ganado, descuentos: t.descuentos + f.descuentos, neto: t.neto + f.neto,
-  }), { dias: 0, horas: 0, horasExtra: 0, feriados: 0, findes: 0, montoExtras: 0, aus: 0, ganado: 0, descuentos: 0, neto: 0 });
+  }), { dias: 0, horas: 0, horasExtra: 0, horasDobles: 0, feriados: 0, findes: 0, montoExtras: 0, aus: 0, ganado: 0, descuentos: 0, neto: 0 });
   const repDiasExtra = repFilas.flatMap((f) => f.extras.map((r) => ({ r, e: f.e }))).sort((a, b) => a.r.fecha.localeCompare(b.r.fecha));
-  const repHorasExtra = repFilas.flatMap((f) => f.regs.filter((r) => horasExtraDe(r, f.e) > 0).map((r) => ({ r, e: f.e, extra: r2(horasExtraDe(r, f.e)) }))).sort((a, b) => a.r.fecha.localeCompare(b.r.fecha));
+  const repHorasExtra = repFilas.flatMap((f) => f.regs.filter((r) => horasExtraReg(r) > 0 || horasDoblesReg(r) > 0).map((r) => ({ r, e: f.e, extra: r2(horasExtraReg(r) || horasDoblesReg(r)), tipo: horasDoblesReg(r) > 0 ? "Sábado (doble)" : "Después de las 6:00 PM" }))).sort((a, b) => a.r.fecha.localeCompare(b.r.fecha));
   function moverReporte(dir) { setRepRef(dir < 0 ? sumarDias(repRango.desde, -1) : sumarDias(repRango.hasta, 1)); }
 
   const pagadoMes = pagosNomina.filter((p) => (p.fecha || "").slice(0, 7) === mesActual).reduce((s, p) => s + (Number(p.neto) || 0), 0);
@@ -5564,10 +5623,11 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
               <FieldRow label="Hora de salida"><HoraAMPM value={rSalida} onChange={setRSalida} /></FieldRow>
               <FieldRow label="Descanso (min)"><input className="hw-input" type="number" value={rDescanso} onChange={(e) => setRDescanso(e.target.value)} /></FieldRow>
               <FieldRow label="Tipo de día">
-                <select className="hw-input" value={rDiaExtra ? rTipoExtra : "normal"} onChange={(e) => { const v = e.target.value; setRDiaExtra(v !== "normal"); if (v !== "normal") setRTipoExtra(v); }}>
+                <select className="hw-input" value={rTipoDia} onChange={(e) => setRTipoDia(e.target.value)}>
                   <option value="normal">Día normal</option>
-                  <option value="finde">Día extra (sábado o domingo)</option>
-                  <option value="feriado">Feriado trabajado</option>
+                  <option value="sabado">Sábado (horas dobles al 200 %)</option>
+                  <option value="finde">Domingo o día extra (monto manual)</option>
+                  <option value="feriado">Feriado trabajado (monto manual)</option>
                 </select>
               </FieldRow>
               {rDiaExtra && (
@@ -5578,7 +5638,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
             <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 4 }}>
               <span style={{ fontSize: 14 }}>
                 {empReg && empReg.horaAcordada ? <>Hora acordada: <b>{fmtHora12(empReg.horaAcordada)}</b> · {tardanzaReg > 0 ? <b style={{ color: "#C0392B" }}>Llegó {tardanzaReg} min tarde</b> : "Llegó a tiempo"} · </> : null}
-                {esFinSemanaReg ? <b style={{ color: "#E0791C" }}>Es {NOMBRE_DIA[new Date(rFecha + "T12:00:00").getDay()]} · </b> : null}Horas trabajadas: <b>{horasRegistro}</b> {rDiaExtra ? <> · se paga aparte: <b>{fmtRD(n(rMontoExtra))}</b></> : <> · cuenta como <b>{diasReg}</b> día</>}
+                {esFinSemanaReg ? <b style={{ color: "#E0791C" }}>Es {NOMBRE_DIA[new Date(rFecha + "T12:00:00").getDay()]} · </b> : null}Horas trabajadas: <b>{horasRegistro}</b> {rDiaExtra ? <> · se paga aparte: <b>{fmtRD(n(rMontoExtra))}</b></> : rTipoDia === "sabado" ? <> · <b style={{ color: "#E0791C" }}>se paga como horas dobles (200 %)</b></> : <> · cuenta como <b>{diasReg}</b> día{extraReg > 0 ? <> · <b style={{ color: "#E0791C" }}>{extraReg} h extra (después de las 6:00 PM)</b></> : null}</>}
               </span>
               <button className="hw-btn" onClick={guardarHora}>{editHoraId ? "Actualizar" : "Agregar"}</button>
               {editHoraId && <button className="hw-btn ghost" onClick={limpiarFormHora}>Cancelar</button>}
@@ -5763,28 +5823,28 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
           <div className="hw-panel" style={{ marginBottom: 12, overflowX: "auto" }}>
             <div style={{ padding: "10px 14px", fontWeight: 700 }}>Resumen por empleado</div>
             <table className="hw-table">
-              <thead><tr><th>Empleado</th><th>Días</th><th>Horas</th><th>Horas extra</th><th>Sáb/Dom</th><th>Feriados</th><th>Monto días extra</th><th>Ausencias</th><th>Total ganado</th><th>Descuentos</th><th>Neto pagado</th></tr></thead>
+              <thead><tr><th>Empleado</th><th>Días</th><th>Horas</th><th>Horas extra</th><th>Horas dobles (sáb)</th><th>Dom/día extra</th><th>Feriados</th><th>Monto días extra</th><th>Ausencias</th><th>Total ganado</th><th>Descuentos</th><th>Neto pagado</th></tr></thead>
               <tbody>
                 {repFilas.map((f) => (
                   <tr key={f.e.id}>
                     <td>{f.e.nombre}</td><td>{f.dias}</td><td>{f.horas}</td>
                     <td>{f.horasExtra > 0 ? <b style={{ color: "#E0791C" }}>{f.horasExtra}</b> : "—"}</td>
-                    <td>{f.findes || "—"}</td><td>{f.feriados || "—"}</td>
+                    <td>{f.horasDobles > 0 ? <b style={{ color: "#E0791C" }}>{f.horasDobles}</b> : "—"}</td><td>{f.findes || "—"}</td><td>{f.feriados || "—"}</td>
                     <td>{f.montoExtras ? fmtRD(f.montoExtras) : "—"}</td>
                     <td>{f.aus.length || "—"}</td>
                     <td>{fmtRD(f.ganado)}</td><td>{f.descuentos ? fmtRD(f.descuentos) : "—"}</td><td><b>{fmtRD(f.neto)}</b></td>
                   </tr>
                 ))}
-                {repFilas.length === 0 && <tr><td colSpan={11} className="hw-empty">No hay horas, ausencias ni pagos en este período</td></tr>}
+                {repFilas.length === 0 && <tr><td colSpan={12} className="hw-empty">No hay horas, ausencias ni pagos en este período</td></tr>}
                 {repFilas.length > 0 && (
                   <tr style={{ fontWeight: 700 }}>
-                    <td>TOTAL</td><td>{r2(repTot.dias)}</td><td>{r2(repTot.horas)}</td><td>{r2(repTot.horasExtra) || "—"}</td><td>{repTot.findes || "—"}</td><td>{repTot.feriados || "—"}</td>
+                    <td>TOTAL</td><td>{r2(repTot.dias)}</td><td>{r2(repTot.horas)}</td><td>{r2(repTot.horasExtra) || "—"}</td><td>{r2(repTot.horasDobles) || "—"}</td><td>{repTot.findes || "—"}</td><td>{repTot.feriados || "—"}</td>
                     <td>{repTot.montoExtras ? fmtRD(repTot.montoExtras) : "—"}</td><td>{repTot.aus || "—"}</td><td>{fmtRD(repTot.ganado)}</td><td>{repTot.descuentos ? fmtRD(repTot.descuentos) : "—"}</td><td>{fmtRD(repTot.neto)}</td>
                   </tr>
                 )}
               </tbody>
             </table>
-            <div style={{ padding: "8px 14px 12px", fontSize: 12, color: "var(--muted)" }}>Días y horas salen del registro de horas (sin contar los días extra). "Horas extra" son las horas trabajadas por encima de la jornada de cada empleado. Total ganado, descuentos y neto son los pagos hechos con fecha dentro de este período.</div>
+            <div style={{ padding: "8px 14px 12px", fontSize: 12, color: "var(--muted)" }}>Días y horas salen del registro de horas (sin contar los días extra). "Horas extra" son las trabajadas después de las 6:00 PM; "Horas dobles" son las horas trabajadas en sábado. Total ganado, descuentos y neto son los pagos hechos con fecha dentro de este período.</div>
           </div>
 
           <div className="hw-panel" style={{ marginBottom: 12, overflowX: "auto" }}>
@@ -5809,11 +5869,11 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
           <div className="hw-panel" style={{ overflowX: "auto" }}>
             <div style={{ padding: "10px 14px", fontWeight: 700 }}>Horas fuera de horario (horas extra)</div>
             <table className="hw-table">
-              <thead><tr><th>Fecha</th><th>Empleado</th><th>Entrada</th><th>Salida</th><th>Horas trabajadas</th><th>Jornada</th><th>Horas extra</th></tr></thead>
+              <thead><tr><th>Fecha</th><th>Empleado</th><th>Entrada</th><th>Salida</th><th>Horas trabajadas</th><th>Motivo</th><th>Horas extra / dobles</th></tr></thead>
               <tbody>
-                {repHorasExtra.map(({ r, e, extra }) => (
+                {repHorasExtra.map(({ r, e, extra, tipo }) => (
                   <tr key={r.id}>
-                    <td>{fmtFecha(r.fecha)}</td><td>{e.nombre}</td><td>{fmtHora12(r.entrada)}</td><td>{fmtHora12(r.salida)}</td><td>{r.horas}</td><td>{jornadaDe(e)}</td>
+                    <td>{fmtFecha(r.fecha)}</td><td>{e.nombre}</td><td>{fmtHora12(r.entrada)}</td><td>{fmtHora12(r.salida)}</td><td>{r.horas}</td><td>{tipo}</td>
                     <td><b style={{ color: "#E0791C" }}>{extra}</b></td>
                   </tr>
                 ))}
