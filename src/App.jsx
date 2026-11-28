@@ -50,6 +50,15 @@ function fmtFecha(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
   return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso || "");
 }
+// Hora en formato de 12 horas: "17:30" -> "5:30 PM"
+function fmtHora12(t) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ""));
+  if (!m) return t || "";
+  let h = parseInt(m[1], 10);
+  const suf = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  return `${h}:${m[2]} ${suf}`;
+}
 // Convierte las fechas año-mes-día que aparezcan dentro de un texto a día/mes/año
 const fmtTexto = (t) => String(t || "").replace(/(\d{4})-(\d{2})-(\d{2})/g, "$3/$2/$1");
 function formatearFechaHora(iso) {
@@ -5531,7 +5540,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
             </div>
             <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 4 }}>
               <span style={{ fontSize: 14 }}>
-                {empReg && empReg.horaAcordada ? <>Hora acordada: <b>{empReg.horaAcordada}</b> · {tardanzaReg > 0 ? <b style={{ color: "#C0392B" }}>Llegó {tardanzaReg} min tarde</b> : "Llegó a tiempo"} · </> : null}
+                {empReg && empReg.horaAcordada ? <>Hora acordada: <b>{fmtHora12(empReg.horaAcordada)}</b> · {tardanzaReg > 0 ? <b style={{ color: "#C0392B" }}>Llegó {tardanzaReg} min tarde</b> : "Llegó a tiempo"} · </> : null}
                 {esFinSemanaReg ? <b style={{ color: "#E0791C" }}>Es {NOMBRE_DIA[new Date(rFecha + "T12:00:00").getDay()]} · </b> : null}Horas trabajadas: <b>{horasRegistro}</b> {rDiaExtra ? <> · se paga aparte: <b>{fmtRD(n(rMontoExtra))}</b></> : <> · cuenta como <b>{diasReg}</b> día</>}
               </span>
               <button className="hw-btn" onClick={guardarHora}>{editHoraId ? "Actualizar" : "Agregar"}</button>
@@ -5594,9 +5603,9 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
                   <tr key={r.id}>
                     <td>{fmtFecha(r.fecha)}{r.diaExtra ? <span className="hw-badge" style={{ marginLeft: 6 }}>{r.tipoDia === "feriado" ? "Feriado" : "Día extra"} · {fmtRD(r.montoExtra)}</span> : null}</td>
                     <td>{r.empleadoNombre}</td>
-                    <td>{r.entrada}</td>
+                    <td>{fmtHora12(r.entrada)}</td>
                     <td>{n(r.tardanzaMin) > 0 ? <span style={{ color: "#C0392B", fontWeight: 600 }}>{r.tardanzaMin} min</span> : "—"}</td>
-                    <td>{r.salida}</td>
+                    <td>{fmtHora12(r.salida)}</td>
                     <td>{n(r.descansoMin) ? r.descansoMin + " min" : "—"}</td>
                     <td><b>{r.horas}</b></td>
                     <td>{r.diaExtra ? "—" : diasRegistro(r)}</td>
@@ -5751,7 +5760,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
                     <td>{fmtFecha(r.fecha)} <span style={{ color: "var(--muted)", fontSize: 12 }}>{NOMBRE_DIA[new Date(r.fecha + "T12:00:00").getDay()]}</span></td>
                     <td>{e.nombre}</td>
                     <td>{r.tipoDia === "feriado" ? <span className="hw-badge" style={{ background: "#FDECEA", color: "#C0392B" }}>Feriado</span> : <span className="hw-badge">Sáb/Dom</span>}</td>
-                    <td>{r.entrada}</td><td>{r.salida}</td><td>{r.horas}</td><td><b>{fmtRD(r.montoExtra)}</b></td>
+                    <td>{fmtHora12(r.entrada)}</td><td>{fmtHora12(r.salida)}</td><td>{r.horas}</td><td><b>{fmtRD(r.montoExtra)}</b></td>
                     <td>{r.pagoId ? <span className="hw-badge green">Pagado</span> : <span className="hw-badge">Pendiente</span>}</td>
                   </tr>
                 ))}
@@ -5767,7 +5776,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
               <tbody>
                 {repHorasExtra.map(({ r, e, extra }) => (
                   <tr key={r.id}>
-                    <td>{fmtFecha(r.fecha)}</td><td>{e.nombre}</td><td>{r.entrada}</td><td>{r.salida}</td><td>{r.horas}</td><td>{jornadaDe(e)}</td>
+                    <td>{fmtFecha(r.fecha)}</td><td>{e.nombre}</td><td>{fmtHora12(r.entrada)}</td><td>{fmtHora12(r.salida)}</td><td>{r.horas}</td><td>{jornadaDe(e)}</td>
                     <td><b style={{ color: "#E0791C" }}>{extra}</b></td>
                   </tr>
                 ))}
