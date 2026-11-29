@@ -4858,7 +4858,23 @@ function generarReciboNominaPDF(p, emp, negocio, registros = []) {
   if (num(p.pagoDobles)) fila(`Horas dobles (${num(p.horasDobles)} h al 200 %)`, p.pagoDobles);
   const bruto = ordinario + num(p.pagoExtras) + num(p.pagoDobles);
   sep(); fila("Sueldo bruto", bruto, false, true);
-  if (num(p.bonos)) fila("Bonos / comisiones", p.bonos);
+  {
+    // El pago de los días extra (sábado, domingo, feriado) se detalla aparte de los bonos
+    const extrasReg = registros.filter((r) => r.diaExtra);
+    const esSab = (r) => new Date(r.fecha + "T12:00:00").getDay() === 6;
+    let pend = num(p.bonos);
+    const sab = extrasReg.filter((r) => esSab(r) && r.tipoDia !== "feriado");
+    const fer = extrasReg.filter((r) => r.tipoDia === "feriado");
+    const otros = extrasReg.filter((r) => !esSab(r) && r.tipoDia !== "feriado");
+    const linea = (arr, txt) => {
+      const monto = Math.min(arr.reduce((t, r) => t + num(r.montoExtra), 0), pend);
+      if (monto > 0.004) { fila(txt, monto); pend = r2(pend - monto); }
+    };
+    linea(sab, `Pago de horas dobles del sábado${sab.length ? " (" + sab.map((r) => fmtFecha(r.fecha)).join(", ") + ")" : ""}`);
+    linea(fer, "Pago de feriado trabajado");
+    linea(otros, "Pago de día extra (domingo)");
+    if (pend > 0.004) fila("Bonos / comisiones", pend);
+  }
   const totalGanado = num(p.totalGanado) || (num(p.sueldoBase) + num(p.adicionales));
   sep(); fila("Total ganado", totalGanado, false, true); y += 2;
 
@@ -4902,31 +4918,35 @@ function generarReciboNominaPDF(p, emp, negocio, registros = []) {
     const lista = [...registros].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
     if (y > 200) { pdf.addPage(); y = 22; }
     cab("DETALLE DE HORAS TRABAJADAS");
-    const cx = { fecha: M + 3, ent: M + 42, sal: M + 66, hor: M + 92, con: M + 105 };
-    pdf.setFont("helvetica", "bold"); pdf.setFontSize(8.5); pdf.setTextColor(90, 96, 108);
+    const cx = { fecha: M + 3, ent: M + 38, sal: M + 58, hor: M + 84, con: M + 90 };
+    pdf.setFont("helvetica", "bold"); pdf.setFontSize(7.5); pdf.setTextColor(90, 96, 108);
     pdf.text("Fecha", cx.fecha, y); pdf.text("Entrada", cx.ent, y); pdf.text("Salida", cx.sal, y); pdf.text("Horas", cx.hor, y, { align: "right" }); pdf.text("Concepto", cx.con, y);
     y += 5;
-    let tOrd = 0, tExt = 0, tDob = 0;
-    pdf.setFont("helvetica", "normal"); pdf.setFontSize(8.5); pdf.setTextColor(16, 24, 39);
+    let tOrd = 0, tExt = 0, tDob = 0, tDia = 0;
+    pdf.setFont("helvetica", "normal"); pdf.setFontSize(7.5); pdf.setTextColor(16, 24, 39);
     lista.forEach((r) => {
       if (y > 262) { pdf.addPage(); y = 22; }
       const d = new Date(r.fecha + "T12:00:00");
       const dia = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getDay()];
       let concepto;
-      if (r.diaExtra) concepto = `${r.tipoDia === "feriado" ? "Feriado trabajado" : "Día extra"}: ${fmtRD(r.montoExtra)}`;
+      const esSab = d.getDay() === 6;
+      if (r.diaExtra) { concepto = `${r.tipoDia === "feriado" ? "Feriado trabajado" : esSab ? "Sábado: pago de horas dobles" : "Domingo / día extra"}: ${fmtRD(r.montoExtra)}`; tDia += num(r.horas); }
+      else if (!["Por hora", "Por día"].includes(p.modalidad)) { concepto = "Incluido en el sueldo"; tOrd += num(r.horas); }
       else if (esSabadoReg(r)) { concepto = "Sábado: horas dobles (200 %)"; tDob += num(r.horas); }
       else {
         const ex = horasExtraReg(r), ord = horasOrdReg(r);
         tOrd += ord; tExt += ex;
-        concepto = ex > 0 ? `${ord} h ordinarias + ${ex} h extra (después de las 6:00 PM)` : "Horas ordinarias";
+        concepto = ex > 0 ? `${ord} h ordinarias + ${ex} h extra (después de 6:00 PM)` : "Horas ordinarias";
       }
       pdf.text(`${dia} ${fmtFecha(r.fecha)}`, cx.fecha, y); pdf.text(fmtHora12(r.entrada), cx.ent, y); pdf.text(fmtHora12(r.salida), cx.sal, y);
-      pdf.text(String(num(r.horas)), cx.hor, y, { align: "right" }); pdf.text(concepto, cx.con, y, { maxWidth: W - M - cx.con });
-      y += 5;
+      pdf.text(String(num(r.horas)), cx.hor, y, { align: "right" });
+      const lineas = pdf.splitTextToSize(concepto, W - M - cx.con - 2);
+      pdf.text(lineas, cx.con, y);
+      y += Math.max(5.5, lineas.length * 3.6 + 2);
     });
     pdf.setDrawColor(190, 194, 202); pdf.setLineWidth(0.3); pdf.line(M, y - 2.5, W - M, y - 2.5);
-    pdf.setFont("helvetica", "bold"); pdf.setFontSize(8.5);
-    pdf.text(`Total: ${r2(tOrd)} h ordinarias · ${r2(tExt)} h extra (135 %) · ${r2(tDob)} h dobles (200 %)`, M + 3, y + 1.5);
+    pdf.setFont("helvetica", "bold"); pdf.setFontSize(7.5);
+    pdf.text(`Total: ${r2(tOrd)} h ordinarias · ${r2(tExt)} h extra (135 %) · ${r2(tDob)} h dobles (200 %)${tDia > 0 ? ` · ${r2(tDia)} h en día extra` : ""}`, M + 3, y + 1.5);
     y += 8;
   }
   y = Math.max(y + 16, 236);
@@ -5351,6 +5371,13 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
       setPagosNomina(pagosNomina.map((p) => (p.id === editPagoId ? { ...p, ...datos } : p)));
       sincronizarMovimiento(editPagoId, pMetodo, calcP.neto, desc);
       ajustarSaldoPrestamo(emp.id, anterior?.prestamo, datos.prestamo);
+      // Al editar un pago, las horas y ausencias que se cargaron ahora también quedan marcadas como pagadas
+      if (setAusencias && !pEsMonto && pDesde && pHasta) {
+        setAusencias((prev) => prev.map((a) => (a.empleadoId === emp.id && a.fecha >= pDesde && a.fecha <= pHasta && !a.pagoId ? { ...a, pagoId: editPagoId } : a)));
+      }
+      if (setRegistroHoras && !pEsMonto && pDesde && pHasta) {
+        setRegistroHoras((prev) => prev.map((r) => (r.empleadoId === emp.id && r.fecha >= pDesde && r.fecha <= pHasta && !r.pagoId ? { ...r, pagoId: editPagoId } : r)));
+      }
     } else {
       const nuevo = { id: uid(), ...datos, creadoEn: new Date().toISOString() };
       setPagosNomina([...pagosNomina, nuevo]);
@@ -5359,7 +5386,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
         setAusencias((prev) => prev.map((a) => (a.empleadoId === emp.id && a.fecha >= pDesde && a.fecha <= pHasta && !a.pagoId ? { ...a, pagoId: nuevo.id } : a)));
       }
       if (setRegistroHoras && !pEsMonto && pDesde && pHasta) {
-        setRegistroHoras((prev) => prev.map((r) => (r.empleadoId === emp.id && r.fecha >= pDesde && r.fecha <= pHasta && !r.pagoId && (r.diaExtra || pEsHora || pEsDia) ? { ...r, pagoId: nuevo.id } : r)));
+        setRegistroHoras((prev) => prev.map((r) => (r.empleadoId === emp.id && r.fecha >= pDesde && r.fecha <= pHasta && !r.pagoId ? { ...r, pagoId: nuevo.id } : r)));
       }
       sincronizarMovimiento(nuevo.id, pMetodo, calcP.neto, desc);
       ajustarSaldoPrestamo(emp.id, 0, datos.prestamo);
@@ -5698,7 +5725,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
               <tbody>
                 {registrosRango.map((r) => (
                   <tr key={r.id}>
-                    <td>{fmtFecha(r.fecha)}{r.diaExtra ? <span className="hw-badge" style={{ marginLeft: 6 }}>{r.tipoDia === "feriado" ? "Feriado" : "Día extra"} · {fmtRD(r.montoExtra)}</span> : null}</td>
+                    <td>{fmtFecha(r.fecha)}{r.diaExtra ? <span className="hw-badge" style={{ marginLeft: 6 }}>{r.tipoDia === "feriado" ? "Feriado" : new Date(r.fecha + "T12:00:00").getDay() === 6 ? "Sábado (horas dobles)" : "Día extra"} · {fmtRD(r.montoExtra)}</span> : null}</td>
                     <td>{r.empleadoNombre}</td>
                     <td>{fmtHora12(r.entrada)}</td>
                     <td>{n(r.tardanzaMin) > 0 ? <span style={{ color: "#C0392B", fontWeight: 600 }}>{r.tardanzaMin} min</span> : "—"}</td>
