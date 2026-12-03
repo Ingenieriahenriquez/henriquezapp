@@ -1270,8 +1270,8 @@ function Panel({ session }) {
         .hw-badge.red{background:var(--red-soft);color:var(--red);}
         .hw-badge.blue{background:var(--blue-soft);color:var(--blue);}
         .hw-badge.grey{background:#EEF0F3;color:var(--muted);}
-        .hw-btn{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;padding:9px 15px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s ease;box-shadow:0 2px 6px rgba(224,121,28,0.28);}
-        .hw-btn:hover{box-shadow:0 5px 14px rgba(224,121,28,0.4);transform:translateY(-1px);}
+        .hw-btn{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;padding:9px 15px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s ease;box-shadow:0 2px 6px color-mix(in srgb,var(--accent) 35%,transparent);}
+        .hw-btn:hover{box-shadow:0 5px 14px color-mix(in srgb,var(--accent) 50%,transparent);transform:translateY(-1px);}
         .hw-btn:active{transform:translateY(0);}
         .hw-btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:none;}
         .hw-btn.ghost:hover{background:#F7F8FA;box-shadow:0 2px 6px rgba(16,24,39,0.06);}
@@ -1585,7 +1585,7 @@ function Panel({ session }) {
         </div>
       </aside>
 
-      <main className="hw-main">
+      <main className="hw-main" style={(() => { const t = TILES.find((x) => x.id === tab); return t ? { "--accent": t.from, "--accent2": t.to, "--accent-soft": `color-mix(in srgb, ${t.from} 16%, white)` } : undefined; })()}>
         <div style={{ display: tab === "dashboard" ? "block" : "none" }}>
           <Dashboard clientes={clientes} facturas={facturas} cotizaciones={cotizaciones} productos={productos} recepciones={recepciones} ordenes={ordenes} setTab={setTab} puedeVer={puedeVer} negocio={negocio} />
         </div>
