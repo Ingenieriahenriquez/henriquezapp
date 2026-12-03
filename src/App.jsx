@@ -1227,16 +1227,19 @@ function Panel({ session }) {
         .hw-root *{box-sizing:border-box;}
         .hw-mono{font-family:'IBM Plex Mono',monospace;}
         .hw-display{font-family:'Space Grotesk','Inter',sans-serif;}
-        .hw-sidebar{width:230px;background:linear-gradient(180deg,var(--navy) 0%, var(--navy2) 100%);color:#fff;display:flex;flex-direction:column;flex-shrink:0;height:100vh;overflow-y:auto;position:sticky;top:0;}
+        .hw-sidebar{width:240px;background:linear-gradient(180deg,var(--navy) 0%, var(--navy2) 100%);color:#fff;display:flex;flex-direction:column;flex-shrink:0;height:100vh;overflow-y:auto;position:sticky;top:0;}
         .hw-brand{padding:22px 20px 18px;border-bottom:1px solid rgba(255,255,255,0.08);}
         .hw-brand-name{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:16px;line-height:1.25;}
         .hw-brand-sub{font-size:11px;color:rgba(255,255,255,0.5);margin-top:4px;letter-spacing:.04em;text-transform:uppercase;}
-        .hw-nav{padding:14px 10px;display:flex;flex-direction:column;gap:3px;flex:1;}
-        .hw-nav-btn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;border:none;background:transparent;color:rgba(255,255,255,0.72);font-size:13.5px;cursor:pointer;text-align:left;transition:all .18s ease;}
+        .hw-nav{padding:16px 12px;display:flex;flex-direction:column;gap:5px;flex:1;}
+        .hw-nav-btn{display:flex;align-items:center;gap:11px;padding:7px 10px;border-radius:10px;border:1px solid rgba(255,255,255,0.10);background:transparent;color:rgba(255,255,255,0.72);font-size:13.5px;cursor:pointer;text-align:left;transition:all .18s ease;}
         .hw-nav-btn:hover{background:rgba(255,255,255,0.08);color:#fff;transform:translateX(2px);}
-        .hw-nav-btn.colored{color:#fff;font-weight:500;}
+        .hw-nav-ico{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,0.18);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+        .hw-nav-txt{line-height:1.2;letter-spacing:.005em;}
+        .hw-nav-btn.colored{color:#fff;font-weight:500;box-shadow:inset 0 1px 0 rgba(255,255,255,0.16),0 1px 2px rgba(0,0,0,0.25);}
         .hw-nav-btn.colored:hover{filter:brightness(1.12);transform:translateX(2px);}
-        .hw-nav-btn.colored.active{box-shadow:0 0 0 2px #fff,0 4px 12px rgba(0,0,0,0.35);font-weight:700;}
+        .hw-nav-btn.colored.active{box-shadow:0 0 0 2px rgba(255,255,255,0.9),0 6px 16px rgba(0,0,0,0.4);font-weight:700;}
+        .hw-nav-btn.active .hw-nav-ico{background:rgba(255,255,255,0.28);}
         .hw-nav-btn.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 4px 12px rgba(224,121,28,0.35);}
         .hw-sidebar-foot{padding:16px 20px;border-top:1px solid rgba(255,255,255,0.08);font-size:11px;color:rgba(255,255,255,0.45);}
         .hw-main{flex:1;padding:28px 34px;min-width:0;height:100vh;overflow-y:auto;}
@@ -1415,6 +1418,8 @@ function Panel({ session }) {
           .hw-nav{flex-direction:row;flex:none;width:max-content;min-width:100%;padding:0;gap:2px;justify-content:space-around;}
           .hw-nav-btn{flex-direction:column;gap:3px;font-size:9.5px;padding:7px 10px;white-space:nowrap;border-radius:8px;}
           .hw-nav-btn:hover{transform:none;}
+          .hw-nav-ico{width:auto;height:auto;background:none;}
+          .hw-nav-btn.colored{box-shadow:none;}
           .hw-main{padding:68px 14px 78px;height:100vh;overflow-y:auto;}
           .hw-header{flex-direction:column;align-items:flex-start;gap:6px;}
           .hw-header .hw-btn{width:100%;justify-content:center;}
@@ -1573,7 +1578,7 @@ function Panel({ session }) {
         <nav className="hw-nav">
           {NAV.filter((n) => puedeVer(n.id)).map((n) => (
             <button key={n.id} className={"hw-nav-btn" + (tab === n.id ? " active" : "") + (n.id !== "dashboard" ? " colored" : "")} style={(() => { const t = TILES.find((x) => x.id === n.id); return t ? { background: `linear-gradient(135deg, ${t.from}, ${t.to})` } : undefined; })()} onClick={() => setTab(n.id)}>
-              <n.icon size={16} /> {n.label}
+              <span className="hw-nav-ico"><n.icon size={15} /></span><span className="hw-nav-txt">{n.label}</span>
             </button>
           ))}
         </nav>
