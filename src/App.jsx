@@ -1234,6 +1234,9 @@ function Panel({ session }) {
         .hw-nav{padding:14px 10px;display:flex;flex-direction:column;gap:3px;flex:1;}
         .hw-nav-btn{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;border:none;background:transparent;color:rgba(255,255,255,0.72);font-size:13.5px;cursor:pointer;text-align:left;transition:all .18s ease;}
         .hw-nav-btn:hover{background:rgba(255,255,255,0.08);color:#fff;transform:translateX(2px);}
+        .hw-nav-btn.colored{color:#fff;font-weight:500;}
+        .hw-nav-btn.colored:hover{filter:brightness(1.12);transform:translateX(2px);}
+        .hw-nav-btn.colored.active{box-shadow:0 0 0 2px #fff,0 4px 12px rgba(0,0,0,0.35);font-weight:700;}
         .hw-nav-btn.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 4px 12px rgba(224,121,28,0.35);}
         .hw-sidebar-foot{padding:16px 20px;border-top:1px solid rgba(255,255,255,0.08);font-size:11px;color:rgba(255,255,255,0.45);}
         .hw-main{flex:1;padding:28px 34px;min-width:0;height:100vh;overflow-y:auto;}
@@ -1569,7 +1572,7 @@ function Panel({ session }) {
         </div>
         <nav className="hw-nav">
           {NAV.filter((n) => puedeVer(n.id)).map((n) => (
-            <button key={n.id} className={"hw-nav-btn" + (tab === n.id ? " active" : "")} onClick={() => setTab(n.id)}>
+            <button key={n.id} className={"hw-nav-btn" + (tab === n.id ? " active" : "") + (n.id !== "dashboard" ? " colored" : "")} style={(() => { const t = TILES.find((x) => x.id === n.id); return t ? { background: `linear-gradient(135deg, ${t.from}, ${t.to})` } : undefined; })()} onClick={() => setTab(n.id)}>
               <n.icon size={16} /> {n.label}
             </button>
           ))}
