@@ -1297,6 +1297,20 @@ function Panel({ session }) {
         .hw-modal{background:#fff;border-radius:14px;width:100%;max-width:520px;max-height:88vh;overflow-y:auto;padding:22px 24px;box-shadow:0 20px 50px rgba(16,24,39,0.25);}
         .hw-modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
         .hw-modal-title{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:17px;}
+        .hw-modal.pro{padding:0;overflow-y:auto;border-radius:16px;}
+        .hw-modal.pro .hw-modal-head{margin:0;padding:16px 22px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;position:sticky;top:0;z-index:5;border-radius:16px 16px 0 0;box-shadow:0 3px 10px rgba(0,0,0,0.18);}
+        .hw-modal.pro .hw-modal-title{color:#fff;font-size:18px;display:flex;align-items:center;gap:10px;}
+        .hw-modal.pro .hw-close{color:#fff;background:rgba(255,255,255,0.18);}
+        .hw-modal.pro .hw-close:hover{background:rgba(255,255,255,0.32);}
+        .hw-pro-body{padding:18px 22px 22px;background:#F7F8FB;}
+        .hw-sec{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden;box-shadow:0 1px 3px rgba(16,24,39,0.05);}
+        .hw-sec-title{display:flex;align-items:center;gap:8px;padding:9px 14px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;border-bottom:3px solid var(--accent);}
+        .hw-sec-body{padding:14px 14px 4px;}
+        .hw-falta{border-color:#D9453A !important;background:#FFF5F4 !important;}
+        .hw-items-head{display:grid;grid-template-columns:1fr 70px 100px auto;gap:8px;padding:7px 10px;background:var(--accent-soft);color:var(--accent2);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;border-radius:8px;margin-bottom:8px;}
+        .hw-total-box{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:12px;padding:12px 18px;margin:4px 0 12px;border-left:6px solid var(--accent);}
+        .hw-total-box .lbl{font-size:12px;letter-spacing:.07em;text-transform:uppercase;opacity:.8;}
+        .hw-total-box .val{font-family:'Space Grotesk',sans-serif;font-size:24px;font-weight:700;}
         .hw-close{background:none;border:none;cursor:pointer;color:var(--muted);border-radius:6px;padding:4px;transition:background .15s;}
         .hw-close:hover{background:#F0F1F4;color:var(--ink);}
         .hw-search{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 12px;width:240px;transition:box-shadow .15s;}
@@ -4307,6 +4321,7 @@ function Compras({ compras, setCompras, productos, setProductos }) {
   const [telSuplidor, setTelSuplidor] = useState("");
   const [dirSuplidor, setDirSuplidor] = useState("");
   const [rncSuplidor, setRncSuplidor] = useState("");
+  const [intentado, setIntentado] = useState(false);
   const [tipoComp, setTipoComp] = useState("");
   const [encf, setEncf] = useState("");
   const [vencEncf, setVencEncf] = useState("");
@@ -4378,6 +4393,7 @@ function Compras({ compras, setCompras, productos, setProductos }) {
     setFacturaSuplidor("");
     setFecha(new Date().toISOString().slice(0, 10));
     setFechaVenc(new Date().toISOString().slice(0, 10));
+    setIntentado(false);
     setTipoComp(""); setEncf(""); setVencEncf("");
     setCondiciones(""); setVendedor(""); setTelSuplidor(""); setDirSuplidor(""); setRncSuplidor("");
     setItems([{ productoId: null, nombre: "", cantidad: 1, costoUnitario: 0 }]);
@@ -4386,6 +4402,7 @@ function Compras({ compras, setCompras, productos, setProductos }) {
 
   function guardar() {
     const validos = items.filter((i) => i.nombre.trim() && i.cantidad > 0);
+    setIntentado(true);
     if (!suplidor.trim()) { alert("Escribe el nombre del suplidor antes de guardar."); return; }
     if (!fecha) { alert("Escribe la fecha de compra."); return; }
     if (!condiciones) { alert("Elige las condiciones de pago."); return; }
@@ -4500,56 +4517,83 @@ function Compras({ compras, setCompras, productos, setProductos }) {
 
       {open && (
         <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
-          <div className="hw-modal" style={{ maxWidth: 640, maxHeight: "92vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
-            <div className="hw-modal-head"><div className="hw-modal-title">Nueva compra a suplidor</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <FieldRow label="Suplidor *">
-                <input className="hw-input" list="lista-suplidores" value={suplidor} placeholder="Nombre del suplidor"
-                  onChange={(e) => { setSuplidor(e.target.value); elegirSuplidor(e.target.value); }} />
-                <datalist id="lista-suplidores">{suplidoresGuardados.map((x) => <option key={x.nombre} value={x.nombre} />)}</datalist>
-              </FieldRow>
-              <FieldRow label="Factura o recibo del suplidor (opcional)"><input className="hw-input" value={facturaSuplidor} onChange={(e) => setFacturaSuplidor(e.target.value)} /></FieldRow>
-            </div>
-            {suplidoresGuardados.length > 0 && (
-              <FieldRow label="O elegir un suplidor ya registrado">
-                <select className="hw-select" value="" onChange={(e) => elegirSuplidor(e.target.value)}>
-                  <option value="">— Elegir de la lista ({suplidoresGuardados.length}) —</option>
-                  {suplidoresGuardados.map((x) => <option key={x.nombre} value={x.nombre}>{x.nombre}</option>)}
-                </select>
-              </FieldRow>
-            )}
-            <FieldRow label="Tipo de factura o comprobante *">
-              <select className="hw-select" value={tipoComp} onChange={(e) => cambiarTipoComp(e.target.value)}>
-                <option value="">— Elegir —</option>
-                {TIPOS_COMP.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}
-              </select>
-            </FieldRow>
-            {tipoComp && tipoComp !== "SIN" && (
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <FieldRow label="e-NCF *"><input className="hw-input hw-mono" value={encf} maxLength={13} placeholder="E310000000001" onChange={(e) => setEncf(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} /></FieldRow>
-                <FieldRow label="Fecha de vencimiento del e-NCF *"><input className="hw-input" type="date" value={vencEncf} onChange={(e) => setVencEncf(e.target.value)} /></FieldRow>
+          <div className="hw-modal pro" style={{ maxWidth: 680, maxHeight: "92vh" }} onClick={(e) => e.stopPropagation()}>
+            <div className="hw-modal-head"><div className="hw-modal-title"><ShoppingCart size={20} /> Nueva compra a suplidor</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
+            <div className="hw-pro-body">
+
+              <div className="hw-sec">
+                <div className="hw-sec-title"><Briefcase size={14} /> Datos del suplidor</div>
+                <div className="hw-sec-body">
+                  {suplidoresGuardados.length > 0 && (
+                    <FieldRow label="Elegir un suplidor ya registrado">
+                      <select className="hw-select" value="" onChange={(e) => elegirSuplidor(e.target.value)}>
+                        <option value="">— Elegir de la lista ({suplidoresGuardados.length}) o escribir uno nuevo abajo —</option>
+                        {suplidoresGuardados.map((x) => <option key={x.nombre} value={x.nombre}>{x.nombre}</option>)}
+                      </select>
+                    </FieldRow>
+                  )}
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                    <FieldRow label="Suplidor *">
+                      <input className={"hw-input" + (intentado && !suplidor.trim() ? " hw-falta" : "")} list="lista-suplidores" value={suplidor} placeholder="Nombre del suplidor"
+                        onChange={(e) => { setSuplidor(e.target.value); elegirSuplidor(e.target.value); }} />
+                      <datalist id="lista-suplidores">{suplidoresGuardados.map((x) => <option key={x.nombre} value={x.nombre} />)}</datalist>
+                    </FieldRow>
+                    <FieldRow label="RNC del suplidor"><input className="hw-input" value={rncSuplidor} onChange={(e) => setRncSuplidor(e.target.value)} placeholder="Ej: 1-31-12345-6" /></FieldRow>
+                    <FieldRow label="Teléfono del suplidor"><input className="hw-input" value={telSuplidor} onChange={(e) => setTelSuplidor(e.target.value)} placeholder="Ej: 809-000-0000" /></FieldRow>
+                    <FieldRow label="Vendedor o vendedora de la tienda *"><input className={"hw-input" + (intentado && !vendedor.trim() ? " hw-falta" : "")} value={vendedor} onChange={(e) => setVendedor(e.target.value)} placeholder="Quién atendió la compra" /></FieldRow>
+                  </div>
+                  <FieldRow label="Dirección del suplidor"><input className="hw-input" value={dirSuplidor} onChange={(e) => setDirSuplidor(e.target.value)} placeholder="Calle, sector, ciudad" /></FieldRow>
+                </div>
               </div>
-            )}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <FieldRow label="RNC del suplidor"><input className="hw-input" value={rncSuplidor} onChange={(e) => setRncSuplidor(e.target.value)} placeholder="Ej: 1-31-12345-6" /></FieldRow>
-              <FieldRow label="Teléfono del suplidor"><input className="hw-input" value={telSuplidor} onChange={(e) => setTelSuplidor(e.target.value)} placeholder="Ej: 809-000-0000" /></FieldRow>
+
+              <div className="hw-sec">
+                <div className="hw-sec-title"><FileText size={14} /> Comprobante fiscal</div>
+                <div className="hw-sec-body">
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                    <FieldRow label="Tipo de factura o comprobante *">
+                      <select className={"hw-select" + (intentado && !tipoComp ? " hw-falta" : "")} value={tipoComp} onChange={(e) => cambiarTipoComp(e.target.value)}>
+                        <option value="">— Elegir —</option>
+                        {TIPOS_COMP.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}
+                      </select>
+                    </FieldRow>
+                    <FieldRow label="Factura o recibo del suplidor (opcional)"><input className="hw-input" value={facturaSuplidor} onChange={(e) => setFacturaSuplidor(e.target.value)} /></FieldRow>
+                    {tipoComp && tipoComp !== "SIN" && (
+                      <>
+                        <FieldRow label="e-NCF *"><input className={"hw-input hw-mono" + (intentado && !/^E\d{12}$/.test(encf) ? " hw-falta" : "")} value={encf} maxLength={13} placeholder="E310000000001" onChange={(e) => setEncf(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} /></FieldRow>
+                        <FieldRow label="Fecha de vencimiento del e-NCF *"><input className={"hw-input" + (intentado && !vencEncf ? " hw-falta" : "")} type="date" value={vencEncf} onChange={(e) => setVencEncf(e.target.value)} /></FieldRow>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="hw-sec">
+                <div className="hw-sec-title"><Clock size={14} /> Fechas y condiciones de pago</div>
+                <div className="hw-sec-body">
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+                    <FieldRow label="Fecha de compra *"><input className="hw-input" type="date" value={fecha} onChange={(e) => cambiarFechaCompra(e.target.value)} /></FieldRow>
+                    <FieldRow label="Condiciones de pago *">
+                      <select className={"hw-select" + (intentado && !condiciones ? " hw-falta" : "")} value={condiciones} onChange={(e) => cambiarCondiciones(e.target.value)}>
+                        <option value="">— Elegir —</option>
+                        {CONDICIONES.map((c) => <option key={c.v} value={c.v}>{c.v}</option>)}
+                      </select>
+                    </FieldRow>
+                    <FieldRow label="Fecha de vencimiento *"><input className="hw-input" type="date" value={fechaVenc} min={fecha} onChange={(e) => setFechaVenc(e.target.value)} /></FieldRow>
+                  </div>
+                </div>
+              </div>
+
+              <div className="hw-sec">
+                <div className="hw-sec-title"><Package size={14} /> Productos comprados</div>
+                <div className="hw-sec-body">
+                  <div className="hw-items-head"><span>Producto</span><span>Cant.</span><span>Costo unit.</span><span style={{ width: 28 }} /></div>
+                  <CompraItemsEditor items={items} setItems={setItems} productos={productos} />
+                </div>
+              </div>
+
+              <div className="hw-total-box"><span className="lbl">Total de la compra</span><span className="val">{money(totalItems)}</span></div>
+              <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={guardar}>Guardar compra</button>
             </div>
-            <FieldRow label="Dirección del suplidor"><input className="hw-input" value={dirSuplidor} onChange={(e) => setDirSuplidor(e.target.value)} placeholder="Calle, sector, ciudad" /></FieldRow>
-            <FieldRow label="Vendedor o vendedora de la tienda *"><input className="hw-input" value={vendedor} onChange={(e) => setVendedor(e.target.value)} placeholder="Quién atendió la compra" /></FieldRow>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
-              <FieldRow label="Fecha de compra *"><input className="hw-input" type="date" value={fecha} onChange={(e) => cambiarFechaCompra(e.target.value)} /></FieldRow>
-              <FieldRow label="Condiciones de pago *">
-                <select className="hw-select" value={condiciones} onChange={(e) => cambiarCondiciones(e.target.value)}>
-                  <option value="">— Elegir —</option>
-                  {CONDICIONES.map((c) => <option key={c.v} value={c.v}>{c.v}</option>)}
-                </select>
-              </FieldRow>
-              <FieldRow label="Fecha de vencimiento *"><input className="hw-input" type="date" value={fechaVenc} min={fecha} onChange={(e) => setFechaVenc(e.target.value)} /></FieldRow>
-            </div>
-            <div className="hw-label" style={{ marginTop: 10, marginBottom: 4 }}>Productos comprados</div>
-            <CompraItemsEditor items={items} setItems={setItems} productos={productos} />
-            <div style={{ textAlign: "right", fontWeight: 700, fontSize: 16, marginTop: 10 }}>Total: {money(totalItems)}</div>
-            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", marginTop: 10 }} onClick={guardar}>Guardar compra</button>
           </div>
         </div>
       )}
