@@ -1220,7 +1220,7 @@ function Panel({ session }) {
   const puedeVer = (id) => id === "dashboard" || (id === "usuarios" ? esAdmin : modulosPermitidos.includes(id));
 
   return (
-    <div style={{ "--ink": "#151A24", "--bg": "#F3F4F8", "--panel": "#FFFFFF", "--navy": "#0A1F4D", "--navy2": "#14337A", "--accent": "#E0791C", "--accent2": "#C4640F", "--accent-soft": "#FDECD9", "--teal": "#0F6E84", "--teal-soft": "#DFF0F3", "--green": "#2F9E67", "--green-soft": "#E1F5EA", "--red": "#C24F3A", "--red-soft": "#FBE7E3", "--blue": "#3F6FD1", "--blue-soft": "#E5EBFB", "--purple": "#8B5FBF", "--purple-soft": "#EFE6F7", "--jade": "#177A63", "--jade-soft": "#DCF1EA", "--line": "#E7E9EF", "--muted": "#6B7280" }}
+    <div style={{ "--ink": "#151A24", "--bg": "#F3F4F8", "--panel": "#FFFFFF", "--navy": "#06142F", "--navy2": "#0D2554", "--accent": "#E0791C", "--accent2": "#C4640F", "--accent-soft": "#FDECD9", "--teal": "#0F6E84", "--teal-soft": "#DFF0F3", "--green": "#2F9E67", "--green-soft": "#E1F5EA", "--red": "#C24F3A", "--red-soft": "#FBE7E3", "--blue": "#3F6FD1", "--blue-soft": "#E5EBFB", "--purple": "#8B5FBF", "--purple-soft": "#EFE6F7", "--jade": "#177A63", "--jade-soft": "#DCF1EA", "--line": "#E7E9EF", "--muted": "#6B7280" }}
       className="hw-root">
       <style>{`
         .hw-root{font-family:'Inter',system-ui,sans-serif;color:var(--ink);background:var(--bg);height:100vh;display:flex;overflow:hidden;}
@@ -4107,6 +4107,22 @@ function Inventario({ productos, setProductos }) {
   const [busqueda, setBusqueda] = useState("");
   const [form, setForm] = useState({ nombre: "", codigo: "", categoria: "", costo: 0, precio: 0, stock: 0, minimo: 2, caracteristicas: "" });
   const [etiquetaProducto, setEtiquetaProducto] = useState(null);
+  const [margen, setMargen] = useState(30); // % de ganancia sobre el costo (por defecto 30 %)
+  const r2m = (x) => Math.round(x * 100) / 100;
+  function cambiarCosto(v) {
+    const costo = Number(v) || 0;
+    setForm((f) => ({ ...f, costo, precio: costo > 0 ? r2m(costo * (1 + (Number(margen) || 0) / 100)) : f.precio }));
+  }
+  function cambiarMargen(v) {
+    setMargen(v);
+    const m = Number(v) || 0;
+    setForm((f) => ({ ...f, precio: f.costo > 0 ? r2m(f.costo * (1 + m / 100)) : f.precio }));
+  }
+  function cambiarPrecio(v) {
+    const precio = Number(v) || 0;
+    setForm((f) => ({ ...f, precio }));
+    if (form.costo > 0 && precio > 0) setMargen(r2m((precio / form.costo - 1) * 100));
+  }
 
   const filtrados = productos.filter((p) => {
     const q = busqueda.trim().toLowerCase();
@@ -4117,10 +4133,12 @@ function Inventario({ productos, setProductos }) {
   function abrirNuevo() {
     setEditingId(null);
     setForm({ nombre: "", codigo: "", categoria: "", costo: 0, precio: 0, stock: 0, minimo: 2, caracteristicas: "" });
+    setMargen(30);
     setOpen(true);
   }
   function abrirEdicion(p) {
     setEditingId(p.id);
+    setMargen(p.costo > 0 && p.precio > 0 ? r2m((p.precio / p.costo - 1) * 100) : 30);
     setForm({ nombre: p.nombre, codigo: p.codigo || "", categoria: p.categoria || "", costo: p.costo || 0, precio: p.precio || 0, stock: p.stock || 0, minimo: p.minimo || 2, caracteristicas: p.caracteristicas || "" });
     setOpen(true);
   }
@@ -4187,8 +4205,9 @@ function Inventario({ productos, setProductos }) {
                 <option>Cámaras</option><option>Acceso</option><option>Motores</option><option>Cerco eléctrico</option><option>Solar</option><option>Electrodomésticos</option><option>Eléctricos</option><option>Redes y cableado</option><option>Desarrollo / Software</option><option>Computación / Soporte técnico</option><option>Herramientas</option><option>Servicio de instalación y configuración</option><option>Otro</option>
               </select>
             </FieldRow>
-            <FieldRow label="Costo"><input className="hw-input" type="number" value={form.costo} onChange={(e) => setForm({ ...form, costo: Number(e.target.value) })} /></FieldRow>
-            <FieldRow label="Precio de venta"><input className="hw-input" type="number" value={form.precio} onChange={(e) => setForm({ ...form, precio: Number(e.target.value) })} /></FieldRow>
+            <FieldRow label="Costo"><input className="hw-input" type="number" placeholder="0" value={form.costo === 0 ? "" : form.costo} onChange={(e) => cambiarCosto(e.target.value)} /></FieldRow>
+            <FieldRow label="% de ganancia sobre el costo"><input className="hw-input" type="number" value={margen} onChange={(e) => cambiarMargen(e.target.value)} /></FieldRow>
+            <FieldRow label="Precio de venta (se calcula solo, se puede cambiar)"><input className="hw-input" type="number" placeholder="0" value={form.precio === 0 ? "" : form.precio} onChange={(e) => cambiarPrecio(e.target.value)} /></FieldRow>
             <FieldRow label="Stock inicial"><input className="hw-input" type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })} /></FieldRow>
             <FieldRow label="Stock mínimo (alerta)"><input className="hw-input" type="number" value={form.minimo} onChange={(e) => setForm({ ...form, minimo: Number(e.target.value) })} /></FieldRow>
             <FieldRow label="Características / información adicional (opcional)">
