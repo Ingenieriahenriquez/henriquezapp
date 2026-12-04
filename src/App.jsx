@@ -4288,8 +4288,29 @@ function Compras({ compras, setCompras, productos, setProductos }) {
   const [telSuplidor, setTelSuplidor] = useState("");
   const [dirSuplidor, setDirSuplidor] = useState("");
   const [rncSuplidor, setRncSuplidor] = useState("");
+  const [tipoComp, setTipoComp] = useState("");
+  const [encf, setEncf] = useState("");
+  const [vencEncf, setVencEncf] = useState("");
   const [items, setItems] = useState([{ productoId: null, nombre: "", cantidad: 1, costoUnitario: 0 }]);
 
+  const TIPOS_COMP = [
+    { v: "E31", t: "E31 · Factura de crédito fiscal electrónica" },
+    { v: "E32", t: "E32 · Factura de consumo electrónica" },
+    { v: "E33", t: "E33 · Nota de débito electrónica" },
+    { v: "E34", t: "E34 · Nota de crédito electrónica" },
+    { v: "E41", t: "E41 · Comprobante electrónico de compras" },
+    { v: "E43", t: "E43 · Comprobante de gastos menores" },
+    { v: "E44", t: "E44 · Regímenes especiales" },
+    { v: "E45", t: "E45 · Comprobante gubernamental" },
+    { v: "E46", t: "E46 · Exportaciones" },
+    { v: "E47", t: "E47 · Pagos al exterior" },
+    { v: "SIN", t: "Sin comprobante fiscal electrónico (recibo / otro)" },
+  ];
+  function cambiarTipoComp(v) {
+    setTipoComp(v);
+    if (v && v !== "SIN" && encf.length <= 3) setEncf(v);
+    if (v === "SIN") { setEncf(""); setVencEncf(""); }
+  }
   const CONDICIONES = [
     { v: "Contado", dias: 0 }, { v: "Crédito 8 días", dias: 8 }, { v: "Crédito 15 días", dias: 15 },
     { v: "Crédito 30 días", dias: 30 }, { v: "Crédito 45 días", dias: 45 }, { v: "Crédito 60 días", dias: 60 },
@@ -4313,6 +4334,7 @@ function Compras({ compras, setCompras, productos, setProductos }) {
     setFacturaSuplidor("");
     setFecha(new Date().toISOString().slice(0, 10));
     setFechaVenc(new Date().toISOString().slice(0, 10));
+    setTipoComp(""); setEncf(""); setVencEncf("");
     setCondiciones(""); setVendedor(""); setTelSuplidor(""); setDirSuplidor(""); setRncSuplidor("");
     setItems([{ productoId: null, nombre: "", cantidad: 1, costoUnitario: 0 }]);
     setOpen(true);
@@ -4323,6 +4345,12 @@ function Compras({ compras, setCompras, productos, setProductos }) {
     if (!suplidor.trim()) { alert("Escribe el nombre del suplidor antes de guardar."); return; }
     if (!fecha) { alert("Escribe la fecha de compra."); return; }
     if (!condiciones) { alert("Elige las condiciones de pago."); return; }
+    if (!tipoComp) { alert("Elige el tipo de factura o comprobante."); return; }
+    if (tipoComp !== "SIN") {
+      if (!/^E\d{12}$/.test(encf)) { alert("El e-NCF debe tener 13 caracteres: la letra E y 12 números (por ejemplo E310000000001)."); return; }
+      if (encf.slice(0, 3) !== tipoComp) { alert("El e-NCF empieza con " + encf.slice(0, 3) + " pero el tipo elegido es " + tipoComp + ". Revisa cuál es el correcto."); return; }
+      if (!vencEncf) { alert("Escribe la fecha de vencimiento del e-NCF."); return; }
+    }
     if (!fechaVenc) { alert("Escribe la fecha de vencimiento."); return; }
     if (fechaVenc < fecha) { alert("La fecha de vencimiento no puede ser anterior a la fecha de compra."); return; }
     if (!vendedor.trim()) { alert("Escribe el nombre del vendedor o vendedora."); return; }
@@ -4335,6 +4363,9 @@ function Compras({ compras, setCompras, productos, setProductos }) {
       fecha,
       fechaVencimiento: fechaVenc,
       condicionesPago: condiciones,
+      tipoComprobante: tipoComp,
+      encf: tipoComp === "SIN" ? "" : encf,
+      fechaVencEncf: tipoComp === "SIN" ? null : vencEncf,
       vendedor: vendedor.trim(),
       telefonoSuplidor: telSuplidor.trim(),
       direccionSuplidor: dirSuplidor.trim(),
@@ -4405,7 +4436,15 @@ function Compras({ compras, setCompras, productos, setProductos }) {
                   )}
                 </td>
                 <td>{c.condicionesPago || "—"}</td>
-                <td className="hw-mono">{c.facturaSuplidor || "—"}</td>
+                <td className="hw-mono">
+                  {c.facturaSuplidor || (c.encf ? "" : "—")}
+                  {c.encf && (
+                    <div style={{ fontSize: 11, lineHeight: 1.4 }}>
+                      e-NCF: {c.encf}
+                      <div style={{ color: "var(--muted)", fontFamily: "inherit" }}>{c.tipoComprobante === "E31" ? "Crédito fiscal" : c.tipoComprobante}{c.fechaVencEncf ? " · vence " + fmtFecha(c.fechaVencEncf) : ""}</div>
+                    </div>
+                  )}
+                </td>
                 <td>{(c.items || []).map((i) => i.nombre).join(", ")}</td>
                 <td>{money(c.total)}</td>
               </tr>
@@ -4423,6 +4462,18 @@ function Compras({ compras, setCompras, productos, setProductos }) {
               <FieldRow label="Suplidor *"><input className="hw-input" value={suplidor} onChange={(e) => setSuplidor(e.target.value)} placeholder="Nombre del suplidor" /></FieldRow>
               <FieldRow label="Factura o recibo del suplidor (opcional)"><input className="hw-input" value={facturaSuplidor} onChange={(e) => setFacturaSuplidor(e.target.value)} /></FieldRow>
             </div>
+            <FieldRow label="Tipo de factura o comprobante *">
+              <select className="hw-select" value={tipoComp} onChange={(e) => cambiarTipoComp(e.target.value)}>
+                <option value="">— Elegir —</option>
+                {TIPOS_COMP.map((t) => <option key={t.v} value={t.v}>{t.t}</option>)}
+              </select>
+            </FieldRow>
+            {tipoComp && tipoComp !== "SIN" && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <FieldRow label="e-NCF *"><input className="hw-input hw-mono" value={encf} maxLength={13} placeholder="E310000000001" onChange={(e) => setEncf(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} /></FieldRow>
+                <FieldRow label="Fecha de vencimiento del e-NCF *"><input className="hw-input" type="date" value={vencEncf} onChange={(e) => setVencEncf(e.target.value)} /></FieldRow>
+              </div>
+            )}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               <FieldRow label="RNC del suplidor"><input className="hw-input" value={rncSuplidor} onChange={(e) => setRncSuplidor(e.target.value)} placeholder="Ej: 1-31-12345-6" /></FieldRow>
               <FieldRow label="Teléfono del suplidor"><input className="hw-input" value={telSuplidor} onChange={(e) => setTelSuplidor(e.target.value)} placeholder="Ej: 809-000-0000" /></FieldRow>
