@@ -6307,6 +6307,34 @@ export default function App() {
   const [cargando, setCargando] = useState(true);
   const [modoRecuperacion, setModoRecuperacion] = useState(false);
 
+  // En todos los formularios de texto, la primera letra se escribe sola en mayúscula (calle → Calle).
+  // No toca correos, contraseñas, números, fechas, direcciones web ni campos marcados con data-sin-mayuscula.
+  useEffect(() => {
+    function alEscribir(e) {
+      const el = e.target;
+      if (!el || e.isComposing) return;
+      const esInput = el.tagName === "INPUT" && (!el.type || el.type === "text");
+      if (!(esInput || el.tagName === "TEXTAREA")) return;
+      if (el.dataset && el.dataset.sinMayuscula !== undefined) return;
+      const modo = el.getAttribute("inputmode");
+      if (modo === "decimal" || modo === "numeric" || modo === "email" || modo === "tel" || modo === "url") return;
+      const v = el.value;
+      if (!v || /^\s*(https?:|www\.)/i.test(v) || v.includes("@")) return;
+      const i = v.search(/\S/);
+      if (i < 0) return;
+      const c = v[i];
+      const may = c.toLocaleUpperCase("es");
+      if (c === may || may.length !== 1) return;
+      const nuevo = v.slice(0, i) + may + v.slice(i + 1);
+      const ini = el.selectionStart, fin = el.selectionEnd;
+      const proto = el.tagName === "TEXTAREA" ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, "value").set.call(el, nuevo);
+      try { el.setSelectionRange(ini, fin); } catch (_) { /* algunos campos no permiten cursor */ }
+    }
+    document.addEventListener("input", alEscribir, true);
+    return () => document.removeEventListener("input", alEscribir, true);
+  }, []);
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
