@@ -6358,7 +6358,7 @@ export default function App() {
   const [cargando, setCargando] = useState(true);
   const [modoRecuperacion, setModoRecuperacion] = useState(false);
 
-  // En todos los formularios de texto, la primera letra se escribe sola en mayúscula (calle → Calle).
+  // En todos los formularios de texto, todo lo que se escribe sale en MAYÚSCULAS (calle → CALLE).
   // No toca correos, contraseñas, números, fechas, direcciones web ni campos marcados con data-sin-mayuscula.
   useEffect(() => {
     function alEscribir(e) {
@@ -6371,12 +6371,8 @@ export default function App() {
       if (modo === "decimal" || modo === "numeric" || modo === "email" || modo === "tel" || modo === "url") return;
       const v = el.value;
       if (!v || /^\s*(https?:|www\.)/i.test(v) || v.includes("@")) return;
-      const i = v.search(/\S/);
-      if (i < 0) return;
-      const c = v[i];
-      const may = c.toLocaleUpperCase("es");
-      if (c === may || may.length !== 1) return;
-      const nuevo = v.slice(0, i) + may + v.slice(i + 1);
+      const nuevo = v.toLocaleUpperCase("es");
+      if (nuevo === v || nuevo.length !== v.length) return;
       const ini = el.selectionStart, fin = el.selectionEnd;
       const proto = el.tagName === "TEXTAREA" ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
       Object.getOwnPropertyDescriptor(proto, "value").set.call(el, nuevo);
