@@ -1297,6 +1297,10 @@ function Panel({ session }) {
         .hw-modal{background:#fff;border-radius:14px;width:100%;max-width:520px;max-height:88vh;overflow-y:auto;padding:22px 24px;box-shadow:0 20px 50px rgba(16,24,39,0.25);}
         .hw-modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
         .hw-modal-title{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:17px;}
+        .hw-modal{--muted:#3F4756;--ink:#0B1220;}
+        .hw-modal label.hw-label,.hw-modal .hw-field > label,.hw-modal .hw-label{color:#0B1220 !important;font-weight:700 !important;font-size:13px !important;letter-spacing:.01em;}
+        .hw-modal .hw-input,.hw-modal .hw-select,.hw-modal select,.hw-modal textarea,.hw-modal input{color:#0B1220;font-weight:500;}
+        .hw-modal .hw-input::placeholder,.hw-modal textarea::placeholder{color:#6B7280;font-weight:400;}
         .hw-modal:not(.pro) .hw-modal-head{margin:-22px -24px 18px;padding:15px 24px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:14px 14px 0 0;box-shadow:0 3px 10px rgba(0,0,0,0.15);position:sticky;top:-22px;z-index:5;}
         .hw-modal:not(.pro) .hw-modal-title{color:#fff;font-size:17px;}
         .hw-modal:not(.pro) .hw-close{color:#fff;background:rgba(255,255,255,0.18);}
