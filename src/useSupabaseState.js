@@ -60,6 +60,12 @@ const CAMEL_TO_SNAKE = {
   pagoDobles: "pago_dobles",
   totalGanado: "total_ganado",
   facturaSuplidor: "factura_suplidor",
+  fechaVencimiento: "fecha_vencimiento",
+  condicionesPago: "condiciones_pago",
+  telefonoSuplidor: "telefono_suplidor",
+  direccionSuplidor: "direccion_suplidor",
+  rncSuplidor: "rnc_suplidor",
+  fechaVencEncf: "fecha_venc_encf",
   cuentaId: "cuenta_id",
   saldoInicial: "saldo_inicial",
   esPredeterminada: "es_predeterminada",
@@ -75,10 +81,15 @@ const SNAKE_TO_CAMEL = Object.fromEntries(
   Object.entries(CAMEL_TO_SNAKE).map(([camel, snake]) => [snake, camel])
 );
 
+// Si algún campo nuevo no está en la lista de arriba, se convierte solo (condicionesPago <-> condiciones_pago)
+// para que agregar una columna nueva ya no cause el error "Could not find the ... column".
+const aSnake = (k) => k.replace(/([A-Z])/g, (m) => "_" + m.toLowerCase());
+const aCamel = (k) => k.replace(/_([a-z0-9])/g, (m, c) => c.toUpperCase());
+
 function toDbRow(obj) {
   const out = {};
   for (const [k, v] of Object.entries(obj)) {
-    out[CAMEL_TO_SNAKE[k] || k] = v;
+    out[CAMEL_TO_SNAKE[k] || aSnake(k)] = v;
   }
   return out;
 }
@@ -86,7 +97,7 @@ function toDbRow(obj) {
 function fromDbRow(row) {
   const out = {};
   for (const [k, v] of Object.entries(row)) {
-    out[SNAKE_TO_CAMEL[k] || k] = v;
+    out[SNAKE_TO_CAMEL[k] || aCamel(k)] = v;
   }
   return out;
 }
