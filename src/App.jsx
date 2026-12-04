@@ -1120,7 +1120,7 @@ function Login() {
         </div>
         <div style={fieldWrap}>
           <Lock size={18} style={fieldIcon} color="#fff" />
-          <input type={verPassword ? "text" : "password"} required placeholder="Contraseña" value={password} onChange={(e) => setPassword(e.target.value)}
+          <input data-sin-mayuscula="true" autoComplete="current-password" type={verPassword ? "text" : "password"} required placeholder="Contraseña" value={password} onChange={(e) => setPassword(e.target.value)}
             style={{ ...inputStyle, paddingRight: 44 }} />
           <button type="button" onClick={() => setVerPassword((v) => !v)}
             style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", padding: 0, cursor: "pointer", opacity: 0.65, display: "flex" }}
