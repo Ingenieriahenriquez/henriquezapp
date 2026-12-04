@@ -4121,6 +4121,7 @@ function Inventario({ productos, setProductos }) {
   const [busqueda, setBusqueda] = useState("");
   const [form, setForm] = useState({ nombre: "", codigo: "", categoria: "", costo: 0, precio: 0, stock: 0, minimo: 2, caracteristicas: "" });
   const [etiquetaProducto, setEtiquetaProducto] = useState(null);
+  const [intentadoProd, setIntentadoProd] = useState(false);
   const [margen, setMargen] = useState(30); // % de ganancia sobre el costo (por defecto 30 %)
   const r2m = (x) => Math.round(x * 100) / 100;
   function cambiarCosto(v) {
@@ -4148,16 +4149,19 @@ function Inventario({ productos, setProductos }) {
     setEditingId(null);
     setForm({ nombre: "", codigo: "", categoria: "", costo: 0, precio: 0, stock: 0, minimo: 2, caracteristicas: "" });
     setMargen(30);
+    setIntentadoProd(false);
     setOpen(true);
   }
   function abrirEdicion(p) {
     setEditingId(p.id);
+    setIntentadoProd(false);
     setMargen(p.costo > 0 && p.precio > 0 ? r2m((p.precio / p.costo - 1) * 100) : 30);
     setForm({ nombre: p.nombre, codigo: p.codigo || "", categoria: p.categoria || "", costo: p.costo || 0, precio: p.precio || 0, stock: p.stock || 0, minimo: p.minimo || 2, caracteristicas: p.caracteristicas || "" });
     setOpen(true);
   }
 
   function guardar() {
+    setIntentadoProd(true);
     if (!form.nombre.trim()) return;
     if (editingId) {
       setProductos(productos.map((p) => (p.id === editingId ? { ...p, ...form } : p)));
@@ -4209,25 +4213,63 @@ function Inventario({ productos, setProductos }) {
 
       {open && (
         <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
-          <div className="hw-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="hw-modal-head"><div className="hw-modal-title">{editingId ? "Editar producto" : "Nuevo producto"}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
-            <FieldRow label="Nombre *"><input className="hw-input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} /></FieldRow>
-            <FieldRow label="Código (barras o referencia)"><input className="hw-input" placeholder="Escanea aquí o escribe el código..." value={form.codigo} onChange={(e) => setForm({ ...form, codigo: e.target.value })} /></FieldRow>
-            <FieldRow label="Categoría">
+          <div className="hw-modal pro" style={{ maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
+            <div className="hw-modal-head"><div className="hw-modal-title"><Package size={20} /> {editingId ? "Editar producto" : "Nuevo producto"}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
+            <div className="hw-pro-body">
+
+              <div className="hw-sec">
+                <div className="hw-sec-title"><Package size={14} /> Datos del producto</div>
+                <div className="hw-sec-body">
+                  <FieldRow label="Nombre *"><input className={"hw-input" + (intentadoProd && !form.nombre.trim() ? " hw-falta" : "")} value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} /></FieldRow>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                    <FieldRow label="Código (barras o referencia)"><input className="hw-input" placeholder="Escanea aquí o escribe el código..." value={form.codigo} onChange={(e) => setForm({ ...form, codigo: e.target.value })} /></FieldRow>
+                    <FieldRow label="Categoría">
               <select className="hw-select" value={form.categoria} onChange={(e) => setForm({ ...form, categoria: e.target.value })}>
                 <option value="">Seleccionar...</option>
                 <option>Cámaras</option><option>Acceso</option><option>Motores</option><option>Cerco eléctrico</option><option>Solar</option><option>Electrodomésticos</option><option>Eléctricos</option><option>Redes y cableado</option><option>Desarrollo / Software</option><option>Computación / Soporte técnico</option><option>Herramientas</option><option>Servicio de instalación y configuración</option><option>Otro</option>
               </select>
             </FieldRow>
-            <FieldRow label="Costo"><input className="hw-input" type="number" placeholder="0" value={form.costo === 0 ? "" : form.costo} onChange={(e) => cambiarCosto(e.target.value)} /></FieldRow>
-            <FieldRow label="% de ganancia sobre el costo"><input className="hw-input" type="number" value={margen} onChange={(e) => cambiarMargen(e.target.value)} /></FieldRow>
-            <FieldRow label="Precio de venta (se calcula solo, se puede cambiar)"><input className="hw-input" type="number" placeholder="0" value={form.precio === 0 ? "" : form.precio} onChange={(e) => cambiarPrecio(e.target.value)} /></FieldRow>
-            <FieldRow label="Stock inicial"><input className="hw-input" type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })} /></FieldRow>
-            <FieldRow label="Stock mínimo (alerta)"><input className="hw-input" type="number" value={form.minimo} onChange={(e) => setForm({ ...form, minimo: Number(e.target.value) })} /></FieldRow>
-            <FieldRow label="Características / información adicional (opcional)">
-              <textarea className="hw-input" data-sin-mayuscula="true" rows={3} style={{ resize: "vertical", fontFamily: "inherit" }} placeholder="Ej. Resolución 4MP, visión nocturna 30m, incluye fuente de poder..." value={form.caracteristicas} onChange={(e) => setForm({ ...form, caracteristicas: e.target.value })} />
-            </FieldRow>
-            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", marginTop: 6 }} onClick={guardar}>{editingId ? "Actualizar producto" : "Guardar producto"}</button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="hw-sec">
+                <div className="hw-sec-title"><Coins size={14} /> Precios y ganancia</div>
+                <div className="hw-sec-body">
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+                    <FieldRow label="Costo"><input className="hw-input" type="number" placeholder="0" value={form.costo === 0 ? "" : form.costo} onChange={(e) => cambiarCosto(e.target.value)} /></FieldRow>
+                    <FieldRow label="% de ganancia"><input className="hw-input" type="number" value={margen} onChange={(e) => cambiarMargen(e.target.value)} /></FieldRow>
+                    <FieldRow label="Precio de venta"><input className="hw-input" type="number" placeholder="0" value={form.precio === 0 ? "" : form.precio} onChange={(e) => cambiarPrecio(e.target.value)} /></FieldRow>
+                  </div>
+                  <div style={{ fontSize: 11.5, color: "var(--muted)", margin: "-4px 0 10px" }}>El precio se calcula solo con el costo y el %, pero puede escribirlo a mano.</div>
+                  <div className="hw-total-box" style={{ marginBottom: 12 }}>
+                    <span><span className="lbl">Precio de venta</span><br /><span className="val">{money(form.precio || 0)}</span></span>
+                    <span style={{ textAlign: "right" }}><span className="lbl">Ganancia por unidad</span><br /><span className="val" style={{ color: (form.precio - form.costo) < 0 ? "#FF8A80" : "#7CE0A8" }}>{money((form.precio || 0) - (form.costo || 0))}</span></span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="hw-sec">
+                <div className="hw-sec-title"><ClipboardList size={14} /> Existencias</div>
+                <div className="hw-sec-body">
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                    <FieldRow label="Stock inicial"><input className="hw-input" type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })} /></FieldRow>
+                    <FieldRow label="Stock mínimo (alerta)"><input className="hw-input" type="number" value={form.minimo} onChange={(e) => setForm({ ...form, minimo: Number(e.target.value) })} /></FieldRow>
+                  </div>
+                </div>
+              </div>
+
+              <div className="hw-sec">
+                <div className="hw-sec-title"><FileText size={14} /> Características</div>
+                <div className="hw-sec-body">
+                  <FieldRow label="Características / información adicional (opcional)">
+                    <textarea className="hw-input" data-sin-mayuscula="true" rows={3} style={{ resize: "vertical", fontFamily: "inherit" }} placeholder="Ej. Resolución 4MP, visión nocturna 30m, incluye fuente de poder..." value={form.caracteristicas} onChange={(e) => setForm({ ...form, caracteristicas: e.target.value })} />
+                  </FieldRow>
+                </div>
+              </div>
+
+              <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={guardar}>{editingId ? "Actualizar producto" : "Guardar producto"}</button>
+            </div>
           </div>
         </div>
       )}
