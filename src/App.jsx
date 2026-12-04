@@ -4282,7 +4282,28 @@ function Compras({ compras, setCompras, productos, setProductos }) {
   const [suplidor, setSuplidor] = useState("");
   const [facturaSuplidor, setFacturaSuplidor] = useState("");
   const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10));
+  const [fechaVenc, setFechaVenc] = useState(new Date().toISOString().slice(0, 10));
+  const [condiciones, setCondiciones] = useState("");
+  const [vendedor, setVendedor] = useState("");
+  const [telSuplidor, setTelSuplidor] = useState("");
+  const [dirSuplidor, setDirSuplidor] = useState("");
+  const [rncSuplidor, setRncSuplidor] = useState("");
   const [items, setItems] = useState([{ productoId: null, nombre: "", cantidad: 1, costoUnitario: 0 }]);
+
+  const CONDICIONES = [
+    { v: "Contado", dias: 0 }, { v: "Crédito 8 días", dias: 8 }, { v: "Crédito 15 días", dias: 15 },
+    { v: "Crédito 30 días", dias: 30 }, { v: "Crédito 45 días", dias: 45 }, { v: "Crédito 60 días", dias: 60 },
+    { v: "Crédito 90 días", dias: 90 }, { v: "Otra", dias: null },
+  ];
+  // Al elegir las condiciones o cambiar la fecha de compra, la fecha de vencimiento se calcula sola (se puede ajustar a mano)
+  function calcVenc(f, cond) {
+    const c = CONDICIONES.find((x) => x.v === cond);
+    if (!c || c.dias === null || !f) return null;
+    const d = new Date(f + "T12:00:00"); d.setDate(d.getDate() + c.dias);
+    return d.toISOString().slice(0, 10);
+  }
+  function cambiarCondiciones(v) { setCondiciones(v); const n = calcVenc(fecha, v); if (n) setFechaVenc(n); }
+  function cambiarFechaCompra(f) { setFecha(f); const n = calcVenc(f, condiciones); if (n) setFechaVenc(n); else if (fechaVenc < f) setFechaVenc(f); }
 
   const totalItems = items.reduce((s, i) => s + (Number(i.cantidad) || 0) * (Number(i.costoUnitario) || 0), 0);
 
@@ -4291,6 +4312,8 @@ function Compras({ compras, setCompras, productos, setProductos }) {
     setSuplidor("");
     setFacturaSuplidor("");
     setFecha(new Date().toISOString().slice(0, 10));
+    setFechaVenc(new Date().toISOString().slice(0, 10));
+    setCondiciones(""); setVendedor(""); setTelSuplidor(""); setDirSuplidor(""); setRncSuplidor("");
     setItems([{ productoId: null, nombre: "", cantidad: 1, costoUnitario: 0 }]);
     setOpen(true);
   }
@@ -4298,6 +4321,11 @@ function Compras({ compras, setCompras, productos, setProductos }) {
   function guardar() {
     const validos = items.filter((i) => i.nombre.trim() && i.cantidad > 0);
     if (!suplidor.trim()) { alert("Escribe el nombre del suplidor antes de guardar."); return; }
+    if (!fecha) { alert("Escribe la fecha de compra."); return; }
+    if (!condiciones) { alert("Elige las condiciones de pago."); return; }
+    if (!fechaVenc) { alert("Escribe la fecha de vencimiento."); return; }
+    if (fechaVenc < fecha) { alert("La fecha de vencimiento no puede ser anterior a la fecha de compra."); return; }
+    if (!vendedor.trim()) { alert("Escribe el nombre del vendedor o vendedora."); return; }
     if (validos.length === 0) { alert("Agrega al menos un producto con cantidad antes de guardar."); return; }
 
     const compra = {
@@ -4305,6 +4333,12 @@ function Compras({ compras, setCompras, productos, setProductos }) {
       suplidor: suplidor.trim(),
       facturaSuplidor: facturaSuplidor.trim(),
       fecha,
+      fechaVencimiento: fechaVenc,
+      condicionesPago: condiciones,
+      vendedor: vendedor.trim(),
+      telefonoSuplidor: telSuplidor.trim(),
+      direccionSuplidor: dirSuplidor.trim(),
+      rncSuplidor: rncSuplidor.trim(),
       items: validos,
       total: totalItems,
       creadoEn: new Date().toISOString(),
@@ -4353,31 +4387,58 @@ function Compras({ compras, setCompras, productos, setProductos }) {
 
       <div className="hw-panel">
         <table className="hw-table hw-t-compras">
-          <thead><tr><th>Fecha</th><th>Suplidor</th><th>Factura/recibo</th><th>Productos</th><th>Total</th></tr></thead>
+          <thead><tr><th>Fecha compra</th><th>Vence</th><th>Suplidor</th><th>Condiciones</th><th>Factura/recibo</th><th>Productos</th><th>Total</th></tr></thead>
           <tbody>
             {[...compras].sort((a, b) => (b.creadoEn || "").localeCompare(a.creadoEn || "")).map((c) => (
               <tr key={c.id}>
                 <td>{fmtFecha(c.fecha)}</td>
-                <td>{c.suplidor}</td>
+                <td>{c.fechaVencimiento ? fmtFecha(c.fechaVencimiento) : "—"}</td>
+                <td>
+                  {c.suplidor}
+                  {(c.rncSuplidor || c.vendedor || c.telefonoSuplidor || c.direccionSuplidor) && (
+                    <div style={{ fontSize: 11, color: "var(--muted)", lineHeight: 1.4, marginTop: 2 }}>
+                      {c.rncSuplidor && <div>RNC: {c.rncSuplidor}</div>}
+                      {c.vendedor && <div>Vendedor/a: {c.vendedor}</div>}
+                      {c.telefonoSuplidor && <div>Tel: {c.telefonoSuplidor}</div>}
+                      {c.direccionSuplidor && <div>{c.direccionSuplidor}</div>}
+                    </div>
+                  )}
+                </td>
+                <td>{c.condicionesPago || "—"}</td>
                 <td className="hw-mono">{c.facturaSuplidor || "—"}</td>
                 <td>{(c.items || []).map((i) => i.nombre).join(", ")}</td>
                 <td>{money(c.total)}</td>
               </tr>
             ))}
-            {compras.length === 0 && <tr><td colSpan={5} className="hw-empty">Aún no has registrado ninguna compra</td></tr>}
+            {compras.length === 0 && <tr><td colSpan={7} className="hw-empty">Aún no has registrado ninguna compra</td></tr>}
           </tbody>
         </table>
       </div>
 
       {open && (
         <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
-          <div className="hw-modal" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
+          <div className="hw-modal" style={{ maxWidth: 640, maxHeight: "92vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">Nueva compra a suplidor</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               <FieldRow label="Suplidor *"><input className="hw-input" value={suplidor} onChange={(e) => setSuplidor(e.target.value)} placeholder="Nombre del suplidor" /></FieldRow>
               <FieldRow label="Factura o recibo del suplidor (opcional)"><input className="hw-input" value={facturaSuplidor} onChange={(e) => setFacturaSuplidor(e.target.value)} /></FieldRow>
             </div>
-            <FieldRow label="Fecha"><input className="hw-input" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></FieldRow>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <FieldRow label="RNC del suplidor"><input className="hw-input" value={rncSuplidor} onChange={(e) => setRncSuplidor(e.target.value)} placeholder="Ej: 1-31-12345-6" /></FieldRow>
+              <FieldRow label="Teléfono del suplidor"><input className="hw-input" value={telSuplidor} onChange={(e) => setTelSuplidor(e.target.value)} placeholder="Ej: 809-000-0000" /></FieldRow>
+            </div>
+            <FieldRow label="Dirección del suplidor"><input className="hw-input" value={dirSuplidor} onChange={(e) => setDirSuplidor(e.target.value)} placeholder="Calle, sector, ciudad" /></FieldRow>
+            <FieldRow label="Vendedor o vendedora de la tienda *"><input className="hw-input" value={vendedor} onChange={(e) => setVendedor(e.target.value)} placeholder="Quién atendió la compra" /></FieldRow>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+              <FieldRow label="Fecha de compra *"><input className="hw-input" type="date" value={fecha} onChange={(e) => cambiarFechaCompra(e.target.value)} /></FieldRow>
+              <FieldRow label="Condiciones de pago *">
+                <select className="hw-select" value={condiciones} onChange={(e) => cambiarCondiciones(e.target.value)}>
+                  <option value="">— Elegir —</option>
+                  {CONDICIONES.map((c) => <option key={c.v} value={c.v}>{c.v}</option>)}
+                </select>
+              </FieldRow>
+              <FieldRow label="Fecha de vencimiento *"><input className="hw-input" type="date" value={fechaVenc} min={fecha} onChange={(e) => setFechaVenc(e.target.value)} /></FieldRow>
+            </div>
             <div className="hw-label" style={{ marginTop: 10, marginBottom: 4 }}>Productos comprados</div>
             <CompraItemsEditor items={items} setItems={setItems} productos={productos} />
             <div style={{ textAlign: "right", fontWeight: 700, fontSize: 16, marginTop: 10 }}>Total: {money(totalItems)}</div>
