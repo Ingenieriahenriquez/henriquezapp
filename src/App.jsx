@@ -1220,7 +1220,7 @@ function Panel({ session }) {
   const puedeVer = (id) => id === "dashboard" || (id === "usuarios" ? esAdmin : modulosPermitidos.includes(id));
 
   return (
-    <div style={{ "--ink": "#151A24", "--bg": "#F3F4F8", "--panel": "#FFFFFF", "--navy": "#101827", "--navy2": "#1B2A41", "--accent": "#E0791C", "--accent2": "#C4640F", "--accent-soft": "#FDECD9", "--teal": "#0F6E84", "--teal-soft": "#DFF0F3", "--green": "#2F9E67", "--green-soft": "#E1F5EA", "--red": "#C24F3A", "--red-soft": "#FBE7E3", "--blue": "#3F6FD1", "--blue-soft": "#E5EBFB", "--purple": "#8B5FBF", "--purple-soft": "#EFE6F7", "--jade": "#177A63", "--jade-soft": "#DCF1EA", "--line": "#E7E9EF", "--muted": "#6B7280" }}
+    <div style={{ "--ink": "#151A24", "--bg": "#F3F4F8", "--panel": "#FFFFFF", "--navy": "#0A1F4D", "--navy2": "#14337A", "--accent": "#E0791C", "--accent2": "#C4640F", "--accent-soft": "#FDECD9", "--teal": "#0F6E84", "--teal-soft": "#DFF0F3", "--green": "#2F9E67", "--green-soft": "#E1F5EA", "--red": "#C24F3A", "--red-soft": "#FBE7E3", "--blue": "#3F6FD1", "--blue-soft": "#E5EBFB", "--purple": "#8B5FBF", "--purple-soft": "#EFE6F7", "--jade": "#177A63", "--jade-soft": "#DCF1EA", "--line": "#E7E9EF", "--muted": "#6B7280" }}
       className="hw-root">
       <style>{`
         .hw-root{font-family:'Inter',system-ui,sans-serif;color:var(--ink);background:var(--bg);height:100vh;display:flex;overflow:hidden;}
