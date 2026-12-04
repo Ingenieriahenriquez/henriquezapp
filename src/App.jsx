@@ -4312,6 +4312,31 @@ function Compras({ compras, setCompras, productos, setProductos }) {
   const [vencEncf, setVencEncf] = useState("");
   const [items, setItems] = useState([{ productoId: null, nombre: "", cantidad: 1, costoUnitario: 0 }]);
 
+  // Suplidores ya registrados: se toman de las compras anteriores (el dato más reciente de cada uno)
+  const suplidoresGuardados = useMemo(() => {
+    const mapa = new Map();
+    [...compras].sort((a, b) => (a.creadoEn || "").localeCompare(b.creadoEn || "")).forEach((c) => {
+      const nombre = (c.suplidor || "").trim();
+      if (!nombre) return;
+      const k = nombre.toUpperCase();
+      const prev = mapa.get(k) || {};
+      mapa.set(k, {
+        nombre,
+        rnc: c.rncSuplidor || prev.rnc || "",
+        tel: c.telefonoSuplidor || prev.tel || "",
+        dir: c.direccionSuplidor || prev.dir || "",
+        vendedor: c.vendedor || prev.vendedor || "",
+        condiciones: c.condicionesPago || prev.condiciones || "",
+      });
+    });
+    return [...mapa.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  }, [compras]);
+  function elegirSuplidor(nombre) {
+    const sp = suplidoresGuardados.find((x) => x.nombre.toUpperCase() === (nombre || "").trim().toUpperCase());
+    if (!sp) return;
+    setSuplidor(sp.nombre); setRncSuplidor(sp.rnc); setTelSuplidor(sp.tel); setDirSuplidor(sp.dir); setVendedor(sp.vendedor);
+    if (sp.condiciones) { setCondiciones(sp.condiciones); const n = calcVenc(fecha, sp.condiciones); if (n) setFechaVenc(n); }
+  }
   const TIPOS_COMP = [
     { v: "E31", t: "E31 · Factura de crédito fiscal electrónica" },
     { v: "E32", t: "E32 · Factura de consumo electrónica" },
@@ -4478,9 +4503,21 @@ function Compras({ compras, setCompras, productos, setProductos }) {
           <div className="hw-modal" style={{ maxWidth: 640, maxHeight: "92vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">Nueva compra a suplidor</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <FieldRow label="Suplidor *"><input className="hw-input" value={suplidor} onChange={(e) => setSuplidor(e.target.value)} placeholder="Nombre del suplidor" /></FieldRow>
+              <FieldRow label="Suplidor *">
+                <input className="hw-input" list="lista-suplidores" value={suplidor} placeholder="Nombre del suplidor"
+                  onChange={(e) => { setSuplidor(e.target.value); elegirSuplidor(e.target.value); }} />
+                <datalist id="lista-suplidores">{suplidoresGuardados.map((x) => <option key={x.nombre} value={x.nombre} />)}</datalist>
+              </FieldRow>
               <FieldRow label="Factura o recibo del suplidor (opcional)"><input className="hw-input" value={facturaSuplidor} onChange={(e) => setFacturaSuplidor(e.target.value)} /></FieldRow>
             </div>
+            {suplidoresGuardados.length > 0 && (
+              <FieldRow label="O elegir un suplidor ya registrado">
+                <select className="hw-select" value="" onChange={(e) => elegirSuplidor(e.target.value)}>
+                  <option value="">— Elegir de la lista ({suplidoresGuardados.length}) —</option>
+                  {suplidoresGuardados.map((x) => <option key={x.nombre} value={x.nombre}>{x.nombre}</option>)}
+                </select>
+              </FieldRow>
+            )}
             <FieldRow label="Tipo de factura o comprobante *">
               <select className="hw-select" value={tipoComp} onChange={(e) => cambiarTipoComp(e.target.value)}>
                 <option value="">— Elegir —</option>
