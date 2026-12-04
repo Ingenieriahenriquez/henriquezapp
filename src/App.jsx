@@ -1306,6 +1306,7 @@ function Panel({ session }) {
         .hw-sec{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden;box-shadow:0 1px 3px rgba(16,24,39,0.05);}
         .hw-sec-title{display:flex;align-items:center;gap:8px;padding:9px 14px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;border-bottom:3px solid var(--accent);}
         .hw-sec-body{padding:14px 14px 4px;}
+        .hw-falta-wrap .hw-input{border-color:#D9453A !important;background:#FFF5F4 !important;}
         .hw-falta{border-color:#D9453A !important;background:#FFF5F4 !important;}
         .hw-items-head{display:grid;grid-template-columns:1fr 70px 100px auto;gap:8px;padding:7px 10px;background:var(--accent-soft);color:var(--accent2);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;border-radius:8px;margin-bottom:8px;}
         .hw-total-box{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:12px;padding:12px 18px;margin:4px 0 12px;border-left:6px solid var(--accent);}
@@ -2898,6 +2899,7 @@ async function esperarFacturaGuardada(id) {
 }
 
 function Facturacion({ facturas, setFacturas, clientes, productos, setProductos, negocio, miEmail, cuentasBancarias = [], movimientosBancarios = [], setMovimientosBancarios, abonosPagos = [], setAbonosPagos }) {
+  const [intentadoFac, setIntentadoFac] = useState(false);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [printDoc, setPrintDoc] = useState(null);
@@ -2929,6 +2931,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
   const pagadoEdicion = editingId ? abonosPagos.filter((a) => a.facturaId === editingId).reduce((s, a) => s + Number(a.monto), 0) : 0;
 
   function abrirNueva() {
+    setIntentadoFac(false);
     setEditingId(null);
     setClienteId("");
     setMetodo("Transferencia");
@@ -2944,6 +2947,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
   }
 
   function abrirEdicion(f) {
+    setIntentadoFac(false);
     setEditingId(f.id);
     setClienteId(f.clienteId || clientes.find((c) => c.nombre === f.clienteNombre)?.id || "");
     setMetodo(f.metodo);
@@ -2957,6 +2961,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
   }
 
   function guardar() {
+    setIntentadoFac(true);
     const cliente = clientes.find((c) => c.id === clienteId);
     if (!cliente) { alert("Selecciona el cliente antes de guardar la factura."); return; }
     if (items.every((i) => !i.nombre)) { alert("Agrega al menos un producto o servicio."); return; }
@@ -3171,8 +3176,13 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
 
       {open && (
         <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
-          <div className="hw-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="hw-modal-head"><div className="hw-modal-title">{editingId ? "Editar factura " + facturas.find((f) => f.id === editingId)?.ncf : <>Nueva factura · próximo NCF <span className="hw-mono">{nextNcf(facturas)}</span></>}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
+          <div className="hw-modal pro" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
+            <div className="hw-modal-head"><div className="hw-modal-title"><FileText size={20} /> {editingId ? "Editar factura " + facturas.find((f) => f.id === editingId)?.ncf : <>Nueva factura · próximo NCF <span className="hw-mono">{nextNcf(facturas)}</span></>}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
+            <div className="hw-pro-body">
+
+              <div className="hw-sec">
+                <div className="hw-sec-title"><FileText size={14} /> Comprobante y cliente</div>
+                <div className="hw-sec-body">
             <FieldRow label="Tipo de comprobante">
               <select className="hw-select" value={tipoComprobante} onChange={(e) => setTipoComprobante(e.target.value)}>
                 <option>Consumidor Final</option>
@@ -3191,9 +3201,16 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
                 <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 4 }}>Este número lo genera tu sistema de facturación electrónica (aún no está integrado aquí) — escríbelo manualmente por ahora.</div>
               </FieldRow>
             )}
-            <FieldRow label="Cliente *">
-              <SelectorCliente clientes={clientes} value={clienteId} onChange={setClienteId} />
-            </FieldRow>
+                  <FieldRow label="Cliente *">
+                    <div className={intentadoFac && !clienteId ? "hw-falta-wrap" : ""}><SelectorCliente clientes={clientes} value={clienteId} onChange={setClienteId} /></div>
+                  </FieldRow>
+                </div>
+              </div>
+
+              <div className="hw-sec">
+                <div className="hw-sec-title"><Coins size={14} /> Pago e impuestos</div>
+                <div className="hw-sec-body">
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
             <FieldRow label="Método de pago">
               <select className="hw-select" value={metodo} onChange={(e) => setMetodo(e.target.value)}>
                 <option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option>
@@ -3206,6 +3223,13 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
                 {(!editingId || estadoPago === "Abonada") && <option value="Abonada">{editingId ? "Abonada (con avance)" : "Con avance (adelanto)"}</option>}
               </select>
             </FieldRow>
+            <FieldRow label="ITBIS">
+              <select className="hw-select" value={aplicaItbis ? "con" : "sin"} onChange={(e) => setAplicaItbis(e.target.value === "con")}>
+                <option value="con">Con ITBIS (18%)</option>
+                <option value="sin">Sin ITBIS (exento)</option>
+              </select>
+            </FieldRow>
+                  </div>
             {estadoPago === "Abonada" && !editingId && (
               <FieldRow label="Avance (adelanto)">
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -3235,22 +3259,32 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
                 Avance pagado: {money(pagadoEdicion)} · Saldo pendiente: {money(Math.max(totals.total - pagadoEdicion, 0))}. Para registrar más pagos use la opción <b>Abonos</b>.
               </div>
             )}
-            <FieldRow label="ITBIS">
-              <select className="hw-select" value={aplicaItbis ? "con" : "sin"} onChange={(e) => setAplicaItbis(e.target.value === "con")}>
-                <option value="con">Con ITBIS (18%)</option>
-                <option value="sin">Sin ITBIS (exento)</option>
-              </select>
-            </FieldRow>
+                </div>
+              </div>
+
+              <div className="hw-sec">
+                <div className="hw-sec-title"><Package size={14} /> Productos / servicios</div>
+                <div className="hw-sec-body">
+                  <ItemsEditor items={items} setItems={setItems} productos={productos} setProductos={setProductos} />
+                </div>
+              </div>
+
+              <div className="hw-sec">
+                <div className="hw-sec-title"><ClipboardList size={14} /> Nota importante</div>
+                <div className="hw-sec-body">
             <FieldRow label="Nota importante (opcional, sale en la factura)">
               <textarea className="hw-input" rows={3} value={notaImportante} onChange={(e) => setNotaImportante(e.target.value)} placeholder="Ej: El cliente entregó RD$ 25,000.00 como avance; el resto se acordó pagar en la entrega." />
             </FieldRow>
-            <FieldRow label="Productos / servicios"><ItemsEditor items={items} setItems={setItems} productos={productos} setProductos={setProductos} /></FieldRow>
-            <div style={{ marginTop: 10 }}>
-              <div className="hw-total-row"><span>Subtotal</span><span>{money(totals.sub)}</span></div>
-              <div className="hw-total-row"><span>{aplicaItbis ? "ITBIS (18%)" : "ITBIS (exento)"}</span><span>{money(totals.itbis)}</span></div>
-              <div className="hw-total-row grand"><span>Total</span><span>{money(totals.total)}</span></div>
+                </div>
+              </div>
+
+              <div className="hw-total-box" style={{ display: "block" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, opacity: 0.85, marginBottom: 4 }}><span>Subtotal</span><span>{money(totals.sub)}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, opacity: 0.85, marginBottom: 8 }}><span>{aplicaItbis ? "ITBIS (18%)" : "ITBIS (exento)"}</span><span>{money(totals.itbis)}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(255,255,255,0.25)", paddingTop: 8 }}><span className="lbl">Total</span><span className="val">{money(totals.total)}</span></div>
+              </div>
+              <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={guardar}>{editingId ? "Actualizar factura" : "Generar factura"}</button>
             </div>
-            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", marginTop: 12 }} onClick={guardar}>{editingId ? "Actualizar factura" : "Generar factura"}</button>
           </div>
         </div>
       )}
