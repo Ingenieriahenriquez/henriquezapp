@@ -4192,7 +4192,7 @@ function Inventario({ productos, setProductos }) {
             <FieldRow label="Stock inicial"><input className="hw-input" type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })} /></FieldRow>
             <FieldRow label="Stock mínimo (alerta)"><input className="hw-input" type="number" value={form.minimo} onChange={(e) => setForm({ ...form, minimo: Number(e.target.value) })} /></FieldRow>
             <FieldRow label="Características / información adicional (opcional)">
-              <textarea className="hw-input" rows={3} style={{ resize: "vertical", fontFamily: "inherit" }} placeholder="Ej. Resolución 4MP, visión nocturna 30m, incluye fuente de poder..." value={form.caracteristicas} onChange={(e) => setForm({ ...form, caracteristicas: e.target.value })} />
+              <textarea className="hw-input" data-sin-mayuscula="true" rows={3} style={{ resize: "vertical", fontFamily: "inherit" }} placeholder="Ej. Resolución 4MP, visión nocturna 30m, incluye fuente de poder..." value={form.caracteristicas} onChange={(e) => setForm({ ...form, caracteristicas: e.target.value })} />
             </FieldRow>
             <button className="hw-btn" style={{ width: "100%", justifyContent: "center", marginTop: 6 }} onClick={guardar}>{editingId ? "Actualizar producto" : "Guardar producto"}</button>
           </div>
