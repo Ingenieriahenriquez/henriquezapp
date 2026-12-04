@@ -1297,6 +1297,10 @@ function Panel({ session }) {
         .hw-modal{background:#fff;border-radius:14px;width:100%;max-width:520px;max-height:88vh;overflow-y:auto;padding:22px 24px;box-shadow:0 20px 50px rgba(16,24,39,0.25);}
         .hw-modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
         .hw-modal-title{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:17px;}
+        .hw-modal:not(.pro) .hw-modal-head{margin:-22px -24px 18px;padding:15px 24px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:14px 14px 0 0;box-shadow:0 3px 10px rgba(0,0,0,0.15);position:sticky;top:-22px;z-index:5;}
+        .hw-modal:not(.pro) .hw-modal-title{color:#fff;font-size:17px;}
+        .hw-modal:not(.pro) .hw-close{color:#fff;background:rgba(255,255,255,0.18);}
+        .hw-modal:not(.pro) .hw-close:hover{background:rgba(255,255,255,0.32);}
         .hw-modal.pro{padding:0;overflow-y:auto;border-radius:16px;}
         .hw-modal.pro .hw-modal-head{margin:0;padding:16px 22px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;position:sticky;top:0;z-index:5;border-radius:16px 16px 0 0;box-shadow:0 3px 10px rgba(0,0,0,0.18);}
         .hw-modal.pro .hw-modal-title{color:#fff;font-size:18px;display:flex;align-items:center;gap:10px;}
@@ -2004,16 +2008,24 @@ function Clientes({ clientes, setClientes, facturas }) {
 
       {open && (
         <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
-          <div className="hw-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="hw-modal pro" onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">Nuevo cliente</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
+            <div className="hw-pro-body">
+              <div className="hw-sec"><div className="hw-sec-title"><Users size={14} /> Datos del cliente</div><div className="hw-sec-body">
             <FieldRow label="Nombre completo *"><input className="hw-input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} /></FieldRow>
             <FieldRow label="Nombre del negocio"><input className="hw-input" value={form.negocio} onChange={(e) => setForm({ ...form, negocio: e.target.value })} /></FieldRow>
             <FieldRow label="RNC / Cédula"><input className="hw-input" value={form.rnc} onChange={(e) => setForm({ ...form, rnc: e.target.value })} /></FieldRow>
+              </div></div>
+              <div className="hw-sec"><div className="hw-sec-title"><MapPin size={14} /> Contacto y ubicación</div><div className="hw-sec-body">
             <FieldRow label="Teléfono"><input className="hw-input" value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} /></FieldRow>
             <FieldRow label="Correo"><input className="hw-input" value={form.correo} onChange={(e) => setForm({ ...form, correo: e.target.value })} /></FieldRow>
             <FieldRow label="Dirección"><input className="hw-input" value={form.direccion} onChange={(e) => setForm({ ...form, direccion: e.target.value })} /></FieldRow>
+              </div></div>
+              <div className="hw-sec"><div className="hw-sec-title"><ClipboardList size={14} /> Nota interna</div><div className="hw-sec-body">
             <FieldRow label="Nota interna"><textarea className="hw-input" rows={2} value={form.nota} onChange={(e) => setForm({ ...form, nota: e.target.value })} /></FieldRow>
-            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", marginTop: 6 }} onClick={guardar}>Guardar cliente</button>
+              </div></div>
+            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={guardar}>Guardar cliente</button>
+            </div>
           </div>
         </div>
       )}
@@ -3432,11 +3444,15 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
 
       {open && (
         <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
-          <div className="hw-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="hw-modal pro" onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">{editingId ? "Editar cotización " + cotizaciones.find((c) => c.id === editingId)?.numero : "Nueva cotización · " + nextCot(cotizaciones)}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
+            <div className="hw-pro-body">
+              <div className="hw-sec"><div className="hw-sec-title"><Users size={14} /> Cliente</div><div className="hw-sec-body">
             <FieldRow label="Cliente *">
               <SelectorCliente clientes={clientes} value={clienteId} onChange={setClienteId} />
             </FieldRow>
+              </div></div>
+              <div className="hw-sec"><div className="hw-sec-title"><Coins size={14} /> ITBIS y avance</div><div className="hw-sec-body">
             <FieldRow label="ITBIS">
               <select className="hw-select" value={aplicaItbis ? "con" : "sin"} onChange={(e) => setAplicaItbis(e.target.value === "con")}>
                 <option value="con">Con ITBIS (18%)</option>
@@ -3473,13 +3489,17 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
                 </div>
               )}
             </FieldRow>
-            <FieldRow label="Productos / servicios"><ItemsEditor items={items} setItems={setItems} productos={productos} setProductos={setProductos} /></FieldRow>
-            <div style={{ marginTop: 10 }}>
-              <div className="hw-total-row"><span>Subtotal</span><span>{money(totals.sub)}</span></div>
-              <div className="hw-total-row"><span>{aplicaItbis ? "ITBIS (18%)" : "ITBIS (exento)"}</span><span>{money(totals.itbis)}</span></div>
-              <div className="hw-total-row grand"><span>Total</span><span>{money(totals.total)}</span></div>
+              </div></div>
+              <div className="hw-sec"><div className="hw-sec-title"><Package size={14} /> Productos / servicios</div><div className="hw-sec-body">
+              <ItemsEditor items={items} setItems={setItems} productos={productos} setProductos={setProductos} />
+              </div></div>
+              <div className="hw-total-box" style={{ display: "block" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, opacity: 0.85, marginBottom: 4 }}><span>Subtotal</span><span>{money(totals.sub)}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, opacity: 0.85, marginBottom: 8 }}><span>{aplicaItbis ? "ITBIS (18%)" : "ITBIS (exento)"}</span><span>{money(totals.itbis)}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(255,255,255,0.25)", paddingTop: 8 }}><span className="lbl">Total</span><span className="val">{money(totals.total)}</span></div>
+              </div>
+            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={guardar}>{editingId ? "Actualizar cotización" : "Generar cotización"}</button>
             </div>
-            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", marginTop: 12 }} onClick={guardar}>{editingId ? "Actualizar cotización" : "Generar cotización"}</button>
           </div>
         </div>
       )}
@@ -3574,8 +3594,10 @@ function RecepcionEquipos({ recepciones, setRecepciones, clientes }) {
 
       {open && (
         <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
-          <div className="hw-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="hw-modal pro" onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">Recibir equipo · {nextRec(recepciones)}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
+            <div className="hw-pro-body">
+              <div className="hw-sec"><div className="hw-sec-title"><Wrench size={14} /> Cliente y equipo</div><div className="hw-sec-body">
             <FieldRow label="Cliente *">
               <select className="hw-select" value={form.clienteId} onChange={(e) => setForm({ ...form, clienteId: e.target.value })}>
                 <option value="">Seleccionar cliente...</option>
@@ -3586,9 +3608,13 @@ function RecepcionEquipos({ recepciones, setRecepciones, clientes }) {
             <FieldRow label="Marca / Modelo"><input className="hw-input" value={form.marcaModelo} onChange={(e) => setForm({ ...form, marcaModelo: e.target.value })} /></FieldRow>
             <FieldRow label="No. de serie"><input className="hw-input" value={form.serie} onChange={(e) => setForm({ ...form, serie: e.target.value })} /></FieldRow>
             <FieldRow label="Accesorios entregados"><input className="hw-input" value={form.accesorios} onChange={(e) => setForm({ ...form, accesorios: e.target.value })} /></FieldRow>
+              </div></div>
+              <div className="hw-sec"><div className="hw-sec-title"><ClipboardList size={14} /> Falla y técnico</div><div className="hw-sec-body">
             <FieldRow label="Falla reportada"><textarea className="hw-input" rows={2} value={form.falla} onChange={(e) => setForm({ ...form, falla: e.target.value })} /></FieldRow>
             <FieldRow label="Técnico asignado"><input className="hw-input" value={form.tecnico} onChange={(e) => setForm({ ...form, tecnico: e.target.value })} /></FieldRow>
-            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", marginTop: 6 }} onClick={crear}>Registrar recepción</button>
+              </div></div>
+            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={crear}>Registrar recepción</button>
+            </div>
           </div>
         </div>
       )}
@@ -3677,8 +3703,10 @@ function OrdenesTrabajo({ ordenes, setOrdenes, clientes }) {
 
       {open && (
         <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
-          <div className="hw-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="hw-modal pro" onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">Nueva orden · {nextOt(ordenes)}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
+            <div className="hw-pro-body">
+              <div className="hw-sec"><div className="hw-sec-title"><Hammer size={14} /> Cliente y trabajo</div><div className="hw-sec-body">
             <FieldRow label="Cliente *">
               <select className="hw-select" value={form.clienteId} onChange={(e) => setForm({ ...form, clienteId: e.target.value })}>
                 <option value="">Seleccionar cliente...</option>
@@ -3692,9 +3720,13 @@ function OrdenesTrabajo({ ordenes, setOrdenes, clientes }) {
               </select>
             </FieldRow>
             <FieldRow label="Dirección del trabajo"><input className="hw-input" value={form.direccion} onChange={(e) => setForm({ ...form, direccion: e.target.value })} /></FieldRow>
+              </div></div>
+              <div className="hw-sec"><div className="hw-sec-title"><ClipboardList size={14} /> Detalle y técnico</div><div className="hw-sec-body">
             <FieldRow label="Descripción"><textarea className="hw-input" rows={2} value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} /></FieldRow>
             <FieldRow label="Técnico asignado"><input className="hw-input" value={form.tecnico} onChange={(e) => setForm({ ...form, tecnico: e.target.value })} /></FieldRow>
-            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", marginTop: 6 }} onClick={crear}>Crear orden de trabajo</button>
+              </div></div>
+            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={crear}>Crear orden de trabajo</button>
+            </div>
           </div>
         </div>
       )}
@@ -4081,9 +4113,10 @@ function Bancos({ cuentas, setCuentas, movimientos, setMovimientos }) {
 
       {openCuenta && (
         <div className="hw-modal-overlay" onClick={() => setOpenCuenta(false)}>
-          <div className="hw-modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+          <div className="hw-modal pro" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">Nueva cuenta bancaria</div><button className="hw-close" onClick={() => setOpenCuenta(false)}><X size={18} /></button></div>
-
+            <div className="hw-pro-body">
+              <div className="hw-sec"><div className="hw-sec-title"><CreditCard size={14} /> Tarjeta</div><div className="hw-sec-body">
             <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 8 }}>Elige la tarjeta que corresponde (esto llena el banco y el tipo por ti):</div>
             <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 6, marginBottom: 14 }}>
               {TARJETAS_BANCO.map((t) => (
@@ -4102,6 +4135,8 @@ function Bancos({ cuentas, setCuentas, movimientos, setMovimientos }) {
               </div>
             </div>
 
+              </div></div>
+              <div className="hw-sec"><div className="hw-sec-title"><Landmark size={14} /> Datos de la cuenta</div><div className="hw-sec-body">
             <FieldRow label="Nombre o apodo (ej. Corriente principal)">
               <input className="hw-input" autoFocus value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
             </FieldRow>
@@ -4141,7 +4176,9 @@ function Bancos({ cuentas, setCuentas, movimientos, setMovimientos }) {
                 </label>
               </>
             )}
-            <button className="hw-btn" style={{ width: "100%", justifyContent: "center" }} onClick={guardarCuenta}>Guardar cuenta</button>
+              </div></div>
+            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={guardarCuenta}>Guardar cuenta</button>
+            </div>
           </div>
         </div>
       )}
@@ -4961,9 +4998,10 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
 
       {open && (
         <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
-          <div className="hw-modal" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+          <div className="hw-modal pro" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">{editingId ? "Editar gasto" : "Nuevo gasto"}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
-
+            <div className="hw-pro-body">
+              <div className="hw-sec"><div className="hw-sec-title"><Camera size={14} /> Recibo (opcional)</div><div className="hw-sec-body">
             <input ref={fotoInputRef} type="file" accept="image/*" capture="environment" style={{ display: "none" }} onChange={leerFoto} />
             <button
               className="hw-btn ghost"
@@ -4974,7 +5012,8 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
               <Camera size={15} /> {leyendoFoto ? "Leyendo foto... (puede tardar unos segundos)" : "Tomar/subir foto del recibo (beta, gratis)"}
             </button>
             {avisoFoto && <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10, textAlign: "center" }}>{avisoFoto}</div>}
-
+              </div></div>
+              <div className="hw-sec"><div className="hw-sec-title"><Wallet size={14} /> Detalle del gasto</div><div className="hw-sec-body">
             <FieldRow label="Lugar donde se hizo el consumo *"><input className="hw-input" value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Ej: Ferretería, supermercado, estación de combustible" /></FieldRow>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               <FieldRow label="Categoría">
@@ -4984,6 +5023,8 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
               </FieldRow>
               <FieldRow label="Fecha"><input className="hw-input" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></FieldRow>
             </div>
+              </div></div>
+              <div className="hw-sec"><div className="hw-sec-title"><Coins size={14} /> Monto y pago</div><div className="hw-sec-body">
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               <FieldRow label="Monto *"><input className="hw-input" type="number" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="0.00" /></FieldRow>
               <FieldRow label="Método de pago">
@@ -4999,7 +5040,9 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
               </div>
             )}
             <FieldRow label="Nota (opcional)"><input className="hw-input" value={nota} onChange={(e) => setNota(e.target.value)} /></FieldRow>
-            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", marginTop: 10 }} onClick={guardar}>Guardar gasto</button>
+              </div></div>
+            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={guardar}>Guardar gasto</button>
+            </div>
           </div>
         </div>
       )}
@@ -5304,9 +5347,9 @@ function FilaResumen({ etiqueta, valor, negativo, fuerte, sangria }) {
 }
 function SeccionNomina({ titulo, children }) {
   return (
-    <div style={{ border: "1px solid var(--border, #E4E7EC)", borderRadius: 10, padding: "10px 12px", margin: "10px 0" }}>
-      <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, textTransform: "uppercase", letterSpacing: ".03em", color: "var(--muted)" }}>{titulo}</div>
-      {children}
+    <div className="hw-sec">
+      <div className="hw-sec-title">{titulo}</div>
+      <div className="hw-sec-body">{children}</div>
     </div>
   );
 }
@@ -6234,8 +6277,9 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
       {/* ===== Formulario de empleado ===== */}
       {openEmp && (
         <div className="hw-modal-overlay" onClick={() => setOpenEmp(false)}>
-          <div className="hw-modal" style={{ maxWidth: 640, maxHeight: "94vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+          <div className="hw-modal pro" style={{ maxWidth: 640, maxHeight: "94vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">{editEmpId ? "Editar empleado" : "Nuevo empleado"}</div><button className="hw-close" onClick={() => setOpenEmp(false)}><X size={18} /></button></div>
+            <div className="hw-pro-body">
 
             <SeccionNomina titulo="Datos del empleado">
               <div style={grid2}>
@@ -6370,7 +6414,8 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
               )}
             </SeccionNomina>
 
-            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", marginTop: 6 }} onClick={guardarEmpleado}>Guardar empleado</button>
+            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={guardarEmpleado}>Guardar empleado</button>
+            </div>
           </div>
         </div>
       )}
@@ -6378,8 +6423,10 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
       {/* ===== Formulario de pago ===== */}
       {openPago && (
         <div className="hw-modal-overlay" onClick={() => setOpenPago(false)}>
-          <div className="hw-modal" style={{ maxWidth: 640, maxHeight: "94vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+          <div className="hw-modal pro" style={{ maxWidth: 640, maxHeight: "94vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">{editPagoId ? "Editar pago" : "Registrar pago de nómina"}</div><button className="hw-close" onClick={() => setOpenPago(false)}><X size={18} /></button></div>
+            <div className="hw-pro-body">
+            <SeccionNomina titulo="Empleado y período">
             <FieldRow label="Empleado *">
               <select className="hw-input" value={pEmpleadoId} onChange={(e) => elegirEmpleadoPago(e.target.value)}>
                 <option value="">Seleccionar...</option>
@@ -6390,6 +6437,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
               <FieldRow label="Período que se paga *"><input className="hw-input" value={pPeriodo} onChange={(e) => setPPeriodo(e.target.value)} placeholder="Ej: 1 al 15 de noviembre" /></FieldRow>
               <FieldRow label="Fecha de pago"><input className="hw-input" type="date" value={pFecha} onChange={(e) => setPFecha(e.target.value)} /></FieldRow>
             </div>
+            </SeccionNomina>
 
             <SeccionNomina titulo="Ingresos">
               {pEsMonto ? (
@@ -6471,6 +6519,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
               <FilaResumen etiqueta="Total deducciones" valor={calcP.totalDesc} negativo fuerte />
             </SeccionNomina>
 
+            <SeccionNomina titulo="Forma de pago">
             <FieldRow label="Método de pago">
               <select className="hw-input" value={pMetodo} onChange={(e) => setPMetodo(e.target.value)}><option>Efectivo</option><option>Transferencia</option></select>
             </FieldRow>
@@ -6478,10 +6527,10 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
               <div style={{ fontSize: 12.5, color: "var(--muted)", margin: "2px 0 8px" }}>El neto se debitará automáticamente de tu cuenta bancaria predeterminada al guardar.</div>
             )}
             <FieldRow label="Nota (opcional)"><input className="hw-input" value={pNota} onChange={(e) => setPNota(e.target.value)} /></FieldRow>
-            <div style={{ marginTop: 8, padding: "10px 12px", background: "var(--accent-soft)", borderRadius: 8, fontSize: 15 }}>
-              <FilaResumen etiqueta="Neto ganado (a pagar)" valor={Math.max(calcP.neto, 0)} fuerte />
+            </SeccionNomina>
+            <div className="hw-total-box"><span className="lbl">Neto a pagar</span><span className="val">{money(Math.max(calcP.neto, 0))}</span></div>
+            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={guardarPago}>Guardar pago</button>
             </div>
-            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", marginTop: 12 }} onClick={guardarPago}>Guardar pago</button>
           </div>
         </div>
       )}
