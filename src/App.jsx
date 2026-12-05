@@ -1310,14 +1310,14 @@ function Panel({ session }) {
         .hw-modal.pro .hw-modal-title{color:#fff;font-size:18px;display:flex;align-items:center;gap:10px;}
         .hw-modal.pro .hw-close{color:#fff;background:rgba(255,255,255,0.18);}
         .hw-modal.pro .hw-close:hover{background:rgba(255,255,255,0.32);}
-        .hw-pro-body{padding:18px 22px 22px;background:#F7F8FB;}
-        .hw-sec{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden;box-shadow:0 1px 3px rgba(16,24,39,0.05);}
-        .hw-sec-title{display:flex;align-items:center;gap:8px;padding:9px 14px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;border-bottom:3px solid var(--accent);}
-        .hw-sec-body{padding:14px 14px 4px;}
+        .hw-pro-body{padding:20px 24px 26px;background:#F7F8FB;}
+        .hw-sec{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:18px;overflow:visible;box-shadow:0 1px 3px rgba(16,24,39,0.05);}
+        .hw-sec-title{display:flex;align-items:center;gap:8px;padding:9px 14px;background:linear-gradient(135deg,#3D5E8C,#5578A8);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;border-bottom:3px solid var(--accent);border-radius:11px 11px 0 0;}
+        .hw-sec-body{padding:16px 18px 6px;}
         .hw-falta-wrap .hw-input{border-color:#D9453A !important;background:#FFF5F4 !important;}
         .hw-falta{border-color:#D9453A !important;background:#FFF5F4 !important;}
         .hw-items-head{display:grid;grid-template-columns:1fr 70px 100px auto;gap:8px;padding:7px 10px;background:var(--accent-soft);color:var(--accent2);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;border-radius:8px;margin-bottom:8px;}
-        .hw-total-box{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:12px;padding:12px 18px;margin:4px 0 12px;border-left:6px solid var(--accent);}
+        .hw-total-box{display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,#3D5E8C,#5578A8);color:#fff;border-radius:12px;padding:12px 18px;margin:4px 0 12px;border-left:6px solid var(--accent);}
         .hw-total-box .lbl{font-size:12px;letter-spacing:.07em;text-transform:uppercase;opacity:.8;}
         .hw-total-box .val{font-family:'Space Grotesk',sans-serif;font-size:24px;font-weight:700;}
         .hw-close{background:none;border:none;cursor:pointer;color:var(--muted);border-radius:6px;padding:4px;transition:background .15s;}
@@ -2043,6 +2043,11 @@ function FieldRow({ label, children }) {
 
 // Selector de cliente con buscador: escribe parte del nombre, negocio, teléfono, RNC/cédula o correo
 // y la lista se filtra al instante. Funciona igual con 10 clientes que con miles.
+// Cuando se abre una lista desplegable dentro de un formulario, se desplaza el formulario para que la lista se vea completa
+function traerAVista(el) {
+  if (el) requestAnimationFrame(() => { try { el.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) { /* sin soporte */ } });
+}
+
 function SelectorCliente({ clientes, value, onChange }) {
   const [texto, setTexto] = useState("");
   const [abierto, setAbierto] = useState(false);
@@ -2095,7 +2100,7 @@ function SelectorCliente({ clientes, value, onChange }) {
         )}
       </div>
       {abierto && (
-        <div style={{ position: "absolute", left: 0, right: 0, top: "calc(100% + 4px)", zIndex: 60, background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 10, boxShadow: "0 8px 24px rgba(16,24,39,0.14)", maxHeight: 240, overflowY: "auto" }}>
+        <div ref={traerAVista} style={{ position: "absolute", left: 0, right: 0, top: "calc(100% + 4px)", zIndex: 60, background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 10, boxShadow: "0 8px 24px rgba(16,24,39,0.14)", maxHeight: 260, overflowY: "auto" }}>
           {visibles.length === 0 ? (
             <div style={{ padding: "12px 14px", fontSize: 13, color: "var(--muted)" }}>No se encontró ningún cliente con "{texto}".</div>
           ) : (
@@ -2192,7 +2197,7 @@ function ItemsEditor({ items, setItems, productos, setProductos }) {
               onKeyDown={(e) => porCodigoEnter(idx, e)}
             />
             {sugs.length > 0 && (
-              <div className="hw-suggest">
+              <div className="hw-suggest" ref={traerAVista}>
                 {sugs.map((p) => (
                   <div key={p.id} className="hw-suggest-item" onMouseDown={() => seleccionarProducto(idx, p)}>
                     <span>{p.nombre}</span>
@@ -4401,7 +4406,7 @@ function CompraItemsEditor({ items, setItems, productos }) {
               onBlur={() => setTimeout(() => setAbiertoIdx((v) => (v === idx ? null : v)), 150)}
             />
             {sugs.length > 0 && (
-              <div className="hw-suggest">
+              <div className="hw-suggest" ref={traerAVista}>
                 {sugs.map((p) => (
                   <div key={p.id} className="hw-suggest-item" onMouseDown={() => seleccionarProducto(idx, p)}>
                     <span>{p.nombre}</span>
