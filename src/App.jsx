@@ -4453,6 +4453,7 @@ function Compras({ compras, setCompras, productos, setProductos }) {
   const [telSuplidor, setTelSuplidor] = useState("");
   const [dirSuplidor, setDirSuplidor] = useState("");
   const [rncSuplidor, setRncSuplidor] = useState("");
+  const [avisoSup, setAvisoSup] = useState("");
   const [intentado, setIntentado] = useState(false);
   const [tipoComp, setTipoComp] = useState("");
   const [encf, setEncf] = useState("");
@@ -4460,12 +4461,13 @@ function Compras({ compras, setCompras, productos, setProductos }) {
   const [items, setItems] = useState([{ productoId: null, nombre: "", cantidad: 1, costoUnitario: 0 }]);
 
   // Suplidores ya registrados: se toman de las compras anteriores (el dato más reciente de cada uno)
+  const claveSup = (t) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   const suplidoresGuardados = useMemo(() => {
     const mapa = new Map();
-    [...compras].sort((a, b) => (a.creadoEn || "").localeCompare(b.creadoEn || "")).forEach((c) => {
+    [...compras].sort((a, b) => ((a.creadoEn || a.fecha || "")).localeCompare(b.creadoEn || b.fecha || "")).forEach((c) => {
       const nombre = (c.suplidor || "").trim();
       if (!nombre) return;
-      const k = nombre.toUpperCase();
+      const k = claveSup(nombre);
       const prev = mapa.get(k) || {};
       mapa.set(k, {
         nombre,
@@ -4479,9 +4481,10 @@ function Compras({ compras, setCompras, productos, setProductos }) {
     return [...mapa.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   }, [compras]);
   function elegirSuplidor(nombre) {
-    const sp = suplidoresGuardados.find((x) => x.nombre.toUpperCase() === (nombre || "").trim().toUpperCase());
-    if (!sp) return;
+    const sp = suplidoresGuardados.find((x) => claveSup(x.nombre) === claveSup(nombre));
+    if (!sp) { setAvisoSup(""); return; }
     setSuplidor(sp.nombre); setRncSuplidor(sp.rnc); setTelSuplidor(sp.tel); setDirSuplidor(sp.dir); setVendedor(sp.vendedor);
+    setAvisoSup(!sp.rnc && !sp.tel && !sp.dir ? "Este suplidor todavía no tiene RNC, teléfono ni dirección guardados. Complételos ahora y, al guardar la compra, quedarán para la próxima vez." : "");
     if (sp.condiciones) { setCondiciones(sp.condiciones); const n = calcVenc(fecha, sp.condiciones); if (n) setFechaVenc(n); }
   }
   const TIPOS_COMP = [
@@ -4526,6 +4529,7 @@ function Compras({ compras, setCompras, productos, setProductos }) {
     setFecha(new Date().toISOString().slice(0, 10));
     setFechaVenc(new Date().toISOString().slice(0, 10));
     setIntentado(false);
+    setAvisoSup("");
     setTipoComp(""); setEncf(""); setVencEncf("");
     setCondiciones(""); setVendedor(""); setTelSuplidor(""); setDirSuplidor(""); setRncSuplidor("");
     setItems([{ productoId: null, nombre: "", cantidad: 1, costoUnitario: 0 }]);
@@ -4670,6 +4674,7 @@ function Compras({ compras, setCompras, productos, setProductos }) {
                         onChange={(e) => { setSuplidor(e.target.value); elegirSuplidor(e.target.value); }} />
                       <datalist id="lista-suplidores">{suplidoresGuardados.map((x) => <option key={x.nombre} value={x.nombre} />)}</datalist>
                     </FieldRow>
+                    {avisoSup && <div style={{ gridColumn: "1 / -1", fontSize: 12, color: "#9A5B00", background: "#FFF4DC", border: "1px solid #F0D79A", borderRadius: 8, padding: "7px 10px", margin: "-4px 0 10px" }}>{avisoSup}</div>}
                     <FieldRow label="RNC del suplidor"><input className="hw-input" value={rncSuplidor} onChange={(e) => setRncSuplidor(e.target.value)} placeholder="Ej: 1-31-12345-6" /></FieldRow>
                     <FieldRow label="Teléfono del suplidor"><input className="hw-input" value={telSuplidor} onChange={(e) => setTelSuplidor(e.target.value)} placeholder="Ej: 809-000-0000" /></FieldRow>
                     <FieldRow label="Vendedor o vendedora de la tienda *"><input className={"hw-input" + (intentado && !vendedor.trim() ? " hw-falta" : "")} value={vendedor} onChange={(e) => setVendedor(e.target.value)} placeholder="Quién atendió la compra" /></FieldRow>
