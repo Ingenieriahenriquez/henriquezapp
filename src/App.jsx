@@ -1310,13 +1310,16 @@ function Panel({ session }) {
         .hw-modal .hw-input::placeholder,.hw-modal textarea::placeholder{color:#6B7280;font-weight:400;}
         .hw-modal:not(.pro) .hw-modal-head{margin:-22px -24px 18px;padding:15px 24px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:14px 14px 0 0;box-shadow:0 3px 10px rgba(0,0,0,0.15);position:sticky;top:-22px;z-index:5;}
         .hw-modal:not(.pro) .hw-modal-title{color:#fff;font-size:17px;}
-        .hw-modal:not(.pro) .hw-close{color:#fff;background:rgba(255,255,255,0.18);}
-        .hw-modal:not(.pro) .hw-close:hover{background:rgba(255,255,255,0.32);}
+        .hw-modal:not(.pro) .hw-modal-head .hw-close{color:#fff;background:rgba(255,255,255,0.18);}
+        .hw-modal:not(.pro) .hw-modal-head .hw-close:hover{background:rgba(255,255,255,0.32);}
         .hw-modal.pro{padding:0;overflow-y:auto;border-radius:16px;}
         .hw-modal.pro .hw-modal-head{margin:0;padding:16px 22px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;position:sticky;top:0;z-index:5;border-radius:16px 16px 0 0;box-shadow:0 3px 10px rgba(0,0,0,0.18);}
         .hw-modal.pro .hw-modal-title{color:#fff;font-size:18px;display:flex;align-items:center;gap:10px;}
-        .hw-modal.pro .hw-close{color:#fff;background:rgba(255,255,255,0.18);}
-        .hw-modal.pro .hw-close:hover{background:rgba(255,255,255,0.32);}
+        .hw-modal.pro .hw-modal-head .hw-close{color:#fff;background:rgba(255,255,255,0.18);}
+        .hw-li-actions{display:flex;gap:6px;align-items:center;}
+        .hw-li-actions .hw-close{color:#4B5563;background:#EEF1F6;border:1px solid #D9DEE7;border-radius:8px;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;padding:0;}
+        .hw-li-actions .hw-close:hover{background:#FDE8E6;color:#C62828;border-color:#F2B8B3;}
+        .hw-modal.pro .hw-modal-head .hw-close:hover{background:rgba(255,255,255,0.32);}
         .hw-pro-body{padding:20px 24px 26px;background:#F7F8FB;}
         .hw-sec{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:18px;overflow:visible;box-shadow:0 1px 3px rgba(16,24,39,0.05);}
         .hw-sec-title{display:flex;align-items:center;gap:8px;padding:9px 14px;background:linear-gradient(135deg,#3D5E8C,#5578A8);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;border-bottom:3px solid var(--accent);border-radius:11px 11px 0 0;}
