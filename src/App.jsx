@@ -304,11 +304,91 @@ function ChatSoporte({ negocio }) {
   );
 }
 
-function Reportes({ facturas, abonosPagos, productos = [] }) {
-  const hoy = new Date().toISOString().slice(0, 10);
-  const hace30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-  const [desde, setDesde] = useState(hace30);
-  const [hasta, setHasta] = useState(hoy);
+// Fecha local en formato aaaa-mm-dd
+function fechaLocalISO(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+// Rangos rápidos para los reportes: semana, quincena y mes (actual o anterior)
+function rangoRapido(tipo) {
+  const h = new Date();
+  const y = h.getFullYear(), m = h.getMonth(), dia = h.getDate();
+  if (tipo === "semana" || tipo === "semanaPasada") {
+    const lunes = new Date(y, m, dia - ((h.getDay() + 6) % 7) - (tipo === "semanaPasada" ? 7 : 0));
+    const domingo = new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() + 6);
+    return [fechaLocalISO(lunes), fechaLocalISO(domingo)];
+  }
+  if (tipo === "quincena" || tipo === "quincenaAnterior") {
+    let ini, fin;
+    const primera = dia <= 15;
+    if (tipo === "quincena") {
+      ini = primera ? new Date(y, m, 1) : new Date(y, m, 16);
+      fin = primera ? new Date(y, m, 15) : new Date(y, m + 1, 0);
+    } else if (primera) { ini = new Date(y, m - 1, 16); fin = new Date(y, m, 0); }
+    else { ini = new Date(y, m, 1); fin = new Date(y, m, 15); }
+    return [fechaLocalISO(ini), fechaLocalISO(fin)];
+  }
+  if (tipo === "mes") return [fechaLocalISO(new Date(y, m, 1)), fechaLocalISO(new Date(y, m + 1, 0))];
+  if (tipo === "mesPasado") return [fechaLocalISO(new Date(y, m - 1, 1)), fechaLocalISO(new Date(y, m, 0))];
+  return [fechaLocalISO(new Date(Date.now() - 30 * 86400000)), fechaLocalISO(h)];
+}
+const RANGOS_REPORTE = [
+  ["semana", "Esta semana"], ["semanaPasada", "Semana pasada"], ["quincena", "Esta quincena"],
+  ["quincenaAnterior", "Quincena anterior"], ["mes", "Este mes"], ["mesPasado", "Mes pasado"], ["30dias", "Últimos 30 días"],
+];
+
+function generarReporteGananciaPDF(r, negocio) {
+  const pdf = new jsPDF({ unit: "mm", format: "letter" });
+  const W = 216, M = 14;
+  let y = 18;
+  const nuevaPag = (h = 8) => { if (y + h > 265) { pdf.addPage(); y = 18; } };
+  const linea = (txt, val, opts = {}) => {
+    nuevaPag(7);
+    pdf.setFont("helvetica", opts.bold ? "bold" : "normal"); pdf.setFontSize(opts.size || 10);
+    pdf.setTextColor(...(opts.color || [16, 24, 39]));
+    pdf.text(String(txt), M + (opts.indent || 0), y);
+    if (val !== undefined) pdf.text(String(val), W - M, y, { align: "right" });
+    y += opts.alto || 6;
+  };
+  const tit = (txt) => { nuevaPag(14); y += 3; pdf.setFillColor(61, 94, 140); pdf.rect(M, y - 5, W - 2 * M, 7, "F"); pdf.setFont("helvetica", "bold"); pdf.setFontSize(9.5); pdf.setTextColor(255, 255, 255); pdf.text(txt.toUpperCase(), M + 2, y); y += 7; };
+  pdf.setFont("helvetica", "bold"); pdf.setFontSize(15); pdf.setTextColor(16, 24, 39);
+  pdf.text((negocio?.nombre || "Reporte").toUpperCase(), M, y); y += 7;
+  pdf.setFontSize(12); pdf.text("REPORTE DE INVERSIÓN Y GANANCIA", M, y); y += 6;
+  pdf.setFont("helvetica", "normal"); pdf.setFontSize(10); pdf.setTextColor(90, 96, 108);
+  pdf.text(`Período: ${fmtFecha(r.desde)} al ${fmtFecha(r.hasta)}`, M, y); y += 4;
+  tit("Resumen");
+  linea("Ventas (sin ITBIS)", money(r.ventas));
+  linea("Costo de lo vendido", "- " + money(r.costoVendido));
+  linea("Ganancia bruta", money(r.gananciaBruta), { bold: true });
+  linea("Gastos", "- " + money(r.gastos));
+  linea("Nómina (total ganado)", "- " + money(r.nomina));
+  linea("Ganancia neta", money(r.gananciaNeta), { bold: true, size: 12, color: r.gananciaNeta < 0 ? [198, 40, 40] : [27, 120, 70], alto: 8 });
+  y += 2;
+  linea("Inversión en compras a suplidores (informativo)", money(r.inversion), { color: [90, 96, 108] });
+  const lista = (titulo, filas, cols) => {
+    if (!filas.length) return;
+    tit(titulo);
+    filas.forEach((f) => { nuevaPag(6); pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(16, 24, 39); pdf.text(cols[0](f), M + 1, y); pdf.text(String(cols[1](f)).slice(0, 52), M + 28, y); pdf.text(cols[2](f), W - M, y, { align: "right" }); y += 5.2; });
+  };
+  if (r.gastosPorCategoria?.length) {
+    tit("Gastos por categoría");
+    r.gastosPorCategoria.forEach((c) => {
+      nuevaPag(6); pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(16, 24, 39);
+      pdf.text(`${c.categoria} (${c.cantidad})`, M + 1, y);
+      pdf.text(`${(r.gastos > 0 ? (c.total / r.gastos) * 100 : 0).toFixed(1)}%`, W - M - 40, y, { align: "right" });
+      pdf.text(money(c.total), W - M, y, { align: "right" }); y += 5.2;
+    });
+  }
+  lista("Compras a suplidores", r.listaCompras, [(f) => fmtFecha(f.fecha), (f) => f.suplidor || "", (f) => money(f.total)]);
+  lista("Gastos", r.listaGastos, [(f) => fmtFecha(f.fecha), (f) => f.concepto || "", (f) => money(f.monto)]);
+  lista("Nómina pagada", r.listaNomina, [(f) => fmtFecha(f.fecha), (f) => f.empleadoNombre || "", (f) => money(f.totalGanado)]);
+  pdf.save(`reporte-ganancia-${r.desde}-a-${r.hasta}.pdf`);
+}
+
+function Reportes({ facturas, abonosPagos, productos = [], compras = [], gastos = [], pagosNomina = [], negocio }) {
+  const [desde, setDesde] = useState(() => rangoRapido("semana")[0]);
+  const [hasta, setHasta] = useState(() => rangoRapido("semana")[1]);
+  const [rangoActivo, setRangoActivo] = useState("semana");
+  function elegirRango(t) { const [a, b] = rangoRapido(t); setDesde(a); setHasta(b); setRangoActivo(t); }
 
   const enRango = useMemo(
     () => facturas.filter((f) => f.estado !== "Anulada" && f.fecha >= desde && f.fecha <= hasta),
@@ -338,6 +418,24 @@ function Reportes({ facturas, abonosPagos, productos = [] }) {
       return s + gananciaFactura;
     }, 0);
   }, [enRango, costoPorNombre]);
+
+  // Inversión y ganancia del período
+  const enRangoFecha = (arr) => arr.filter((x) => x.fecha && x.fecha >= desde && x.fecha <= hasta);
+  const listaCompras = useMemo(() => enRangoFecha(compras).sort((a, b) => a.fecha.localeCompare(b.fecha)), [compras, desde, hasta]);
+  const listaGastos = useMemo(() => enRangoFecha(gastos).sort((a, b) => a.fecha.localeCompare(b.fecha)), [gastos, desde, hasta]);
+  const listaNomina = useMemo(() => enRangoFecha(pagosNomina).sort((a, b) => a.fecha.localeCompare(b.fecha)), [pagosNomina, desde, hasta]);
+  const ventasSinItbis = enRango.reduce((s, f) => s + calcTotal(f.items, f.aplicaItbis).sub, 0);
+  const costoVendido = enRango.reduce((s, f) => s + (f.items || []).reduce((s2, it) => s2 + (costoPorNombre[it.nombre] ?? 0) * Number(it.cantidad), 0), 0);
+  const gananciaBruta = ventasSinItbis - costoVendido;
+  const totalGastos = listaGastos.reduce((s, g) => s + (Number(g.monto) || 0), 0);
+  const totalNomina = listaNomina.reduce((s, p) => s + (Number(p.totalGanado) || 0), 0);
+  const gananciaNeta = gananciaBruta - totalGastos - totalNomina;
+  const gastosPorCategoria = useMemo(() => {
+    const m = {};
+    listaGastos.forEach((g) => { const c = g.categoria || "Otro"; if (!m[c]) m[c] = { categoria: c, total: 0, cantidad: 0 }; m[c].total += Number(g.monto) || 0; m[c].cantidad += 1; });
+    return Object.values(m).sort((a, b) => b.total - a.total);
+  }, [listaGastos]);
+  const inversion = listaCompras.reduce((s, c) => s + (Number(c.total) || 0), 0);
 
   const totalCobrado = enRango.reduce((s, f) => {
     const total = calcTotal(f.items, f.aplicaItbis).total;
@@ -372,10 +470,73 @@ function Reportes({ facturas, abonosPagos, productos = [] }) {
       </div>
 
       <div className="hw-panel" style={{ padding: 16, marginBottom: 16 }}>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-          <FieldRow label="Desde"><input className="hw-input" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} /></FieldRow>
-          <FieldRow label="Hasta"><input className="hw-input" type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} /></FieldRow>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+          {RANGOS_REPORTE.map(([k, t]) => (
+            <button key={k} className={"hw-btn small " + (rangoActivo === k ? "" : "ghost")} onClick={() => elegirRango(k)}>{t}</button>
+          ))}
         </div>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+          <FieldRow label="Desde"><input className="hw-input" type="date" value={desde} onChange={(e) => { setDesde(e.target.value); setRangoActivo("personalizado"); }} /></FieldRow>
+          <FieldRow label="Hasta"><input className="hw-input" type="date" value={hasta} onChange={(e) => { setHasta(e.target.value); setRangoActivo("personalizado"); }} /></FieldRow>
+        </div>
+      </div>
+
+      <div className="hw-panel" style={{ marginBottom: 16, padding: 0 }}>
+        <div style={{ padding: "14px 16px", fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <span>Inversión y ganancia · {fmtFecha(desde)} al {fmtFecha(hasta)}</span>
+          <button className="hw-btn small ghost" onClick={() => generarReporteGananciaPDF({ desde, hasta, ventas: ventasSinItbis, costoVendido, gananciaBruta, gastos: totalGastos, nomina: totalNomina, gananciaNeta, inversion, listaCompras, listaGastos, listaNomina, gastosPorCategoria }, negocio)}><FileText size={13} /> Descargar PDF</button>
+        </div>
+        {[
+          ["Ventas (sin ITBIS)", money(ventasSinItbis), false],
+          ["Costo de lo vendido", "- " + money(costoVendido), false],
+          ["Ganancia bruta", money(gananciaBruta), true],
+          ["Gastos", "- " + money(totalGastos), false],
+          ["Nómina (total ganado)", "- " + money(totalNomina), false],
+        ].map(([t, v, fuerte]) => (
+          <div key={t} style={{ display: "flex", justifyContent: "space-between", padding: "9px 16px", borderTop: "1px solid var(--line)", fontWeight: fuerte ? 700 : 400 }}><span>{t}</span><span>{v}</span></div>
+        ))}
+        <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 16px", borderTop: "2px solid var(--accent)", background: "var(--accent-soft)", fontWeight: 800, fontSize: 16 }}>
+          <span>Ganancia neta</span><span style={{ color: gananciaNeta < 0 ? "#C62828" : "var(--green)" }}>{money(gananciaNeta)}</span>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", padding: "9px 16px", borderTop: "1px solid var(--line)", color: "var(--muted)" }}><span>Inversión en compras a suplidores (informativo)</span><span>{money(inversion)}</span></div>
+        <div style={{ padding: "8px 16px 12px", fontSize: 11.5, color: "var(--muted)" }}>
+          La inversión es lo que compró en el período; el costo de lo vendido es lo que costó lo que vendió. Por eso son cifras distintas. El costo usa el costo actual de cada producto, así que es un estimado.
+        </div>
+        <div style={{ borderTop: "1px solid var(--line)", padding: "12px 16px" }}>
+          <div style={{ fontWeight: 700, marginBottom: 8 }}>¿En qué se fue el dinero de los gastos?</div>
+          {gastosPorCategoria.length === 0 && <div style={{ color: "var(--muted)", fontSize: 13 }}>Sin gastos en este período.</div>}
+          {gastosPorCategoria.map((c) => {
+            const pct = totalGastos > 0 ? (c.total / totalGastos) * 100 : 0;
+            return (
+              <div key={c.categoria} style={{ marginBottom: 9 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}>
+                  <span>{c.categoria} <span style={{ color: "var(--muted)" }}>({c.cantidad})</span></span>
+                  <span><b>{money(c.total)}</b> · {pct.toFixed(1)}%</span>
+                </div>
+                <div style={{ height: 7, borderRadius: 4, background: "var(--accent-soft)", marginTop: 3 }}>
+                  <div style={{ width: pct + "%", height: "100%", borderRadius: 4, background: "var(--accent)" }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {[
+          ["Compras a suplidores", listaCompras, (c) => c.suplidor, (c) => c.total],
+          ["Gastos", listaGastos, (g) => g.concepto, (g) => g.monto],
+          ["Nómina pagada", listaNomina, (p) => p.empleadoNombre, (p) => p.totalGanado],
+        ].map(([titulo, lista, nombre, monto]) => (
+          <details key={titulo} style={{ borderTop: "1px solid var(--line)" }}>
+            <summary style={{ padding: "10px 16px", cursor: "pointer", fontWeight: 600 }}>{titulo} ({lista.length})</summary>
+            <div style={{ padding: "0 16px 10px" }}>
+              {lista.length === 0 && <div style={{ color: "var(--muted)", fontSize: 13 }}>Sin movimientos en este período.</div>}
+              {lista.map((x, i) => (
+                <div key={x.id || i} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "5px 0", fontSize: 13, borderBottom: "1px dashed var(--line)" }}>
+                  <span style={{ minWidth: 86 }}>{fmtFecha(x.fecha)}</span><span style={{ flex: 1 }}>{nombre(x)}</span><span>{money(monto(x))}</span>
+                </div>
+              ))}
+            </div>
+          </details>
+        ))}
       </div>
 
       <div className="hw-grid" style={{ marginBottom: 16 }}>
@@ -1656,7 +1817,7 @@ function Panel({ session }) {
         <div style={{ display: tab === "nomina" ? "block" : "none" }}>
           <Nomina empleados={empleados} setEmpleados={setEmpleados} pagosNomina={pagosNomina} setPagosNomina={setPagosNomina} registroHoras={registroHoras} setRegistroHoras={setRegistroHoras} ausencias={ausencias} setAusencias={setAusencias} negocio={negocio} cuentasBancarias={cuentasBancarias} movimientosBancarios={movimientosBancarios} setMovimientosBancarios={setMovimientosBancarios} />
         </div>
-        <div style={{ display: tab === "reportes" ? "block" : "none" }}><Reportes facturas={facturas} abonosPagos={abonosPagos} productos={productos} /></div>
+        <div style={{ display: tab === "reportes" ? "block" : "none" }}><Reportes facturas={facturas} abonosPagos={abonosPagos} productos={productos} compras={compras} gastos={gastos} pagosNomina={pagosNomina} negocio={negocio} /></div>
         <div style={{ display: tab === "usuarios" ? "block" : "none" }}>{esAdmin ? <UsuariosAdmin permisos={permisos} setPermisos={setPermisos} miEmail={miEmail} /> : <Proximamente titulo="Usuarios" />}</div>
         <div style={{ display: tab === "codigobarras" ? "block" : "none" }}><CodigoBarras productos={productos} /></div>
         <div style={{ display: tab === "abonos" ? "block" : "none" }}><Abonos facturas={facturas} setFacturas={setFacturas} abonosPagos={abonosPagos} setAbonosPagos={setAbonosPagos}
