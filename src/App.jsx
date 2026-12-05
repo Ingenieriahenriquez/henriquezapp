@@ -1373,7 +1373,7 @@ function Panel({ session }) {
   const [gastos, setGastos] = useSupabaseState("gastos");
   const [empleados, setEmpleados] = useSupabaseState("empleados");
   const [pagosNomina, setPagosNomina] = useSupabaseState("pagos_nomina");
-  const [registroHoras, setRegistroHoras] = useSupabaseState("registro_horas");
+  const [registroHoras, setRegistroHoras, recargarHoras] = useSupabaseState("registro_horas");
   const [ausencias, setAusencias] = useSupabaseState("ausencias");
   const [cuentasBancarias, setCuentasBancarias] = useSupabaseState("cuentas_bancarias");
   const [movimientosBancarios, setMovimientosBancarios] = useSupabaseState("movimientos_bancarios");
@@ -1815,7 +1815,7 @@ function Panel({ session }) {
           <Gastos gastos={gastos} setGastos={setGastos} cuentasBancarias={cuentasBancarias} movimientosBancarios={movimientosBancarios} setMovimientosBancarios={setMovimientosBancarios} />
         </div>
         <div style={{ display: tab === "nomina" ? "block" : "none" }}>
-          <Nomina empleados={empleados} setEmpleados={setEmpleados} pagosNomina={pagosNomina} setPagosNomina={setPagosNomina} registroHoras={registroHoras} setRegistroHoras={setRegistroHoras} ausencias={ausencias} setAusencias={setAusencias} negocio={negocio} cuentasBancarias={cuentasBancarias} movimientosBancarios={movimientosBancarios} setMovimientosBancarios={setMovimientosBancarios} />
+          <Nomina empleados={empleados} setEmpleados={setEmpleados} pagosNomina={pagosNomina} setPagosNomina={setPagosNomina} registroHoras={registroHoras} setRegistroHoras={setRegistroHoras} recargarHoras={recargarHoras} ausencias={ausencias} setAusencias={setAusencias} negocio={negocio} cuentasBancarias={cuentasBancarias} movimientosBancarios={movimientosBancarios} setMovimientosBancarios={setMovimientosBancarios} />
         </div>
         <div style={{ display: tab === "reportes" ? "block" : "none" }}><Reportes facturas={facturas} abonosPagos={abonosPagos} productos={productos} compras={compras} gastos={gastos} pagosNomina={pagosNomina} negocio={negocio} /></div>
         <div style={{ display: tab === "usuarios" ? "block" : "none" }}>{esAdmin ? <UsuariosAdmin permisos={permisos} setPermisos={setPermisos} miEmail={miEmail} /> : <Proximamente titulo="Usuarios" />}</div>
@@ -5566,10 +5566,12 @@ function SeccionNomina({ titulo, children }) {
   );
 }
 
-function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registroHoras = [], setRegistroHoras, ausencias = [], setAusencias, negocio, cuentasBancarias = [], movimientosBancarios = [], setMovimientosBancarios }) {
+function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registroHoras = [], setRegistroHoras, recargarHoras, ausencias = [], setAusencias, negocio, cuentasBancarias = [], movimientosBancarios = [], setMovimientosBancarios }) {
   const hoy = new Date().toISOString().slice(0, 10);
   const n = (v) => Number(v) || 0;
   const [vista, setVista] = useState("pagos");
+  // Trae las horas que los empleados ponchan desde su celular
+  useEffect(() => { if (recargarHoras) recargarHoras(); }, [vista]);
   const [filtroMes, setFiltroMes] = useState("todos");
   const [anioRegalia, setAnioRegalia] = useState(String(new Date().getFullYear()));
   // ----- Empleado -----
@@ -6141,7 +6143,10 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
         <button className={"hw-btn small " + (vista === "empleados" ? "" : "ghost")} onClick={() => setVista("empleados")}>Empleados</button>
         <button className={"hw-btn small " + (vista === "regalia" ? "" : "ghost")} onClick={() => setVista("regalia")}>Regalía pascual</button>
         <button className={"hw-btn small " + (vista === "reporte" ? "" : "ghost")} onClick={() => setVista("reporte")}>Reporte</button>
+        <button className={"hw-btn small " + (vista === "ponche" ? "" : "ghost")} onClick={() => setVista("ponche")}>Ponche</button>
       </div>
+
+      {vista === "ponche" && <PonchePanel empleados={empleados} registroHoras={registroHoras} setRegistroHoras={setRegistroHoras} recargarHoras={recargarHoras} />}
 
       {vista === "pagos" && (
         <div className="hw-panel">
@@ -6790,6 +6795,292 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
   );
 }
 
+// ---------- PONCHE: el empleado marca su entrada y salida desde el celular; el administrador lo controla en Nómina ----------
+const ZONA_RD = "America/Santo_Domingo";
+const horaTs12 = (ts) => (ts ? new Date(ts).toLocaleTimeString("en-US", { timeZone: ZONA_RD, hour: "numeric", minute: "2-digit", hour12: true }) : "—");
+const horaTs24 = (ts) => new Date(ts).toLocaleTimeString("en-GB", { timeZone: ZONA_RD, hour: "2-digit", minute: "2-digit", hour12: false });
+const fechaHoyRD = () => new Date().toLocaleDateString("en-CA", { timeZone: ZONA_RD });
+// Pide la ubicación del celular (solo para que el administrador la vea). Si no la dan, igual se marca.
+function pedirUbicacion() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) { resolve(null); return; }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+    );
+  });
+}
+
+function PonchePublico() {
+  const [lista, setLista] = useState(null);
+  const [empId, setEmpId] = useState("");
+  const [pin, setPin] = useState("");
+  const [info, setInfo] = useState(null);
+  const [msg, setMsg] = useState("");
+  const [msgOk, setMsgOk] = useState(true);
+  const [ocupado, setOcupado] = useState(false);
+  const [reloj, setReloj] = useState(new Date());
+
+  useEffect(() => {
+    const t = setInterval(() => setReloj(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    supabase.rpc("ponche_lista").then(({ data, error }) => {
+      if (error) { setMsg("No se pudo cargar la lista. Revisa tu internet e inténtalo otra vez."); setMsgOk(false); setLista([]); }
+      else setLista(data || []);
+    });
+  }, []);
+
+  const empleado = (lista || []).find((e) => e.id === empId);
+  function volver() { setEmpId(""); setPin(""); setInfo(null); setMsg(""); }
+
+  async function llamar(accion) {
+    setOcupado(true); setMsg("");
+    let ub = null;
+    if (accion !== "estado") ub = await pedirUbicacion();
+    const { data, error } = await supabase.rpc("ponche_marcar", { p_empleado: empId, p_pin: pin, p_accion: accion, p_lat: ub ? ub.lat : null, p_lng: ub ? ub.lng : null });
+    setOcupado(false);
+    if (error || !data) { setMsg("No se pudo conectar. Revisa tu internet e inténtalo otra vez."); setMsgOk(false); return; }
+    if (accion === "estado") {
+      if (!data.ok) { setMsg(data.mensaje); setMsgOk(false); return; }
+      setInfo(data); setMsg(data.estado === "no_laboral" ? data.mensaje : ""); setMsgOk(true);
+      return;
+    }
+    setMsg(data.mensaje || ""); setMsgOk(!!data.ok);
+    if (data.estado) setInfo((prev) => ({ ...(prev || {}), ...data }));
+    if (data.ok && accion === "salida") setTimeout(volver, 9000);
+  }
+
+  const fondo = { minHeight: "100vh", background: "linear-gradient(160deg,#0B1B33,#16345E)", color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 16px", fontFamily: "system-ui, sans-serif" };
+  const caja = { width: "100%", maxWidth: 420, background: "rgba(255,255,255,0.08)", borderRadius: 16, padding: 18, boxShadow: "0 8px 30px rgba(0,0,0,0.25)" };
+  const boton = (color) => ({ width: "100%", padding: "18px 12px", fontSize: 20, fontWeight: 800, border: "none", borderRadius: 14, color: "#fff", background: color, cursor: "pointer", opacity: ocupado ? 0.6 : 1 });
+  const hora = reloj.toLocaleTimeString("en-US", { timeZone: ZONA_RD, hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true });
+  const fecha = reloj.toLocaleDateString("es-DO", { timeZone: ZONA_RD, weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
+
+  return (
+    <div style={fondo}>
+      <div style={{ fontSize: 13, letterSpacing: 1, opacity: 0.8, textTransform: "uppercase", textAlign: "center" }}>Ingeniería &amp; Tecnología Henríquez</div>
+      <div style={{ fontSize: 40, fontWeight: 800, marginTop: 8 }}>{hora}</div>
+      <div style={{ fontSize: 14, opacity: 0.85, marginBottom: 18, textTransform: "capitalize" }}>{fecha}</div>
+      <div style={caja}>
+        {!empId && (
+          <>
+            <div style={{ fontWeight: 700, marginBottom: 10, fontSize: 16 }}>¿Quién eres?</div>
+            {lista === null && <div>Cargando...</div>}
+            {lista && lista.length === 0 && <div>No hay empleados disponibles.</div>}
+            {(lista || []).map((e) => (
+              <button key={e.id} onClick={() => { setEmpId(e.id); setMsg(""); }} style={{ display: "block", width: "100%", textAlign: "left", padding: "14px 12px", marginBottom: 8, fontSize: 17, fontWeight: 600, color: "#fff", background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 12, cursor: "pointer" }}>{e.nombre}</button>
+            ))}
+          </>
+        )}
+        {empId && !info && (
+          <>
+            <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 4 }}>{empleado ? empleado.nombre : ""}</div>
+            <div style={{ fontSize: 14, opacity: 0.85, marginBottom: 10 }}>Escribe tu PIN de 4 números</div>
+            <input type="password" inputMode="numeric" maxLength={4} autoFocus value={pin} data-sin-mayuscula onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} style={{ width: "100%", boxSizing: "border-box", fontSize: 30, letterSpacing: 12, textAlign: "center", padding: 12, borderRadius: 12, border: "none", marginBottom: 12, color: "#0B1220" }} />
+            <button disabled={ocupado || pin.length !== 4} onClick={() => llamar("estado")} style={{ ...boton("#2E7D32"), opacity: ocupado || pin.length !== 4 ? 0.5 : 1 }}>Continuar</button>
+            <button onClick={volver} style={{ width: "100%", marginTop: 10, background: "none", border: "none", color: "#fff", opacity: 0.8, fontSize: 14, cursor: "pointer" }}>← No soy yo</button>
+          </>
+        )}
+        {empId && info && (
+          <>
+            <div style={{ fontWeight: 800, fontSize: 20, marginBottom: 6 }}>{info.nombre}</div>
+            {info.entrada && <div style={{ fontSize: 15, marginBottom: 4 }}>Entrada: <b>{info.entrada}</b></div>}
+            {info.salida && <div style={{ fontSize: 15, marginBottom: 10 }}>Salida: <b>{info.salida}</b></div>}
+            {info.estado === "sin_entrada" && <button disabled={ocupado} onClick={() => llamar("entrada")} style={boton("#2E7D32")}>{ocupado ? "Marcando..." : "MARCAR ENTRADA"}</button>}
+            {info.estado === "trabajando" && <button disabled={ocupado} onClick={() => llamar("salida")} style={boton("#C0392B")}>{ocupado ? "Marcando..." : "MARCAR SALIDA"}</button>}
+            {info.estado === "completo" && <div style={{ fontSize: 16, fontWeight: 700, marginTop: 6 }}>Tu día está completo. ¡Buen descanso!</div>}
+            <button onClick={volver} style={{ width: "100%", marginTop: 14, background: "none", border: "none", color: "#fff", opacity: 0.8, fontSize: 14, cursor: "pointer" }}>Salir</button>
+          </>
+        )}
+        {msg && <div style={{ marginTop: 14, padding: "10px 12px", borderRadius: 10, fontSize: 15, fontWeight: 600, background: msgOk ? "rgba(46,125,50,0.35)" : "rgba(192,57,43,0.4)" }}>{msg}</div>}
+      </div>
+      <div style={{ fontSize: 12, opacity: 0.6, marginTop: 14, textAlign: "center", maxWidth: 380 }}>La hora la toma el sistema. Se guarda también tu ubicación al marcar.</div>
+    </div>
+  );
+}
+
+function PonchePanel({ empleados, registroHoras, setRegistroHoras, recargarHoras }) {
+  const [ponches, setPonches] = useState([]);
+  const [conPin, setConPin] = useState([]);
+  const [feriados, setFeriados] = useState([]);
+  const [pins, setPins] = useState({});
+  const [salidaManual, setSalidaManual] = useState({});
+  const [fFecha, setFFecha] = useState("");
+  const [fNombre, setFNombre] = useState("");
+  const [cargando, setCargando] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+  const enlace = window.location.origin + "/ponche";
+  const hoyRD = fechaHoyRD();
+
+  async function cargar() {
+    setCargando(true);
+    const [a, b, c] = await Promise.all([
+      supabase.from("ponches").select("*").order("fecha", { ascending: false }).order("creado_en", { ascending: false }).limit(150),
+      supabase.rpc("ponche_empleados_con_pin"),
+      supabase.from("feriados").select("*").order("fecha", { ascending: true }),
+    ]);
+    setCargando(false);
+    if (a.error || c.error) { alert("No se pudo leer el ponche. ¿Ya ejecutaste el SQL crear-ponche.sql en Supabase?\n\n" + ((a.error || c.error).message)); return; }
+    setPonches(a.data || []); setConPin(b.data || []); setFeriados(c.data || []);
+    if (recargarHoras) recargarHoras();
+  }
+  useEffect(() => {
+    cargar();
+    const t = setInterval(cargar, 60000);
+    return () => clearInterval(t);
+  }, []);
+
+  async function copiar() {
+    try { await navigator.clipboard.writeText(enlace); setCopiado(true); setTimeout(() => setCopiado(false), 2500); } catch (_) { window.prompt("Copia este enlace:", enlace); }
+  }
+  async function asignarPin(emp) {
+    const pin = (pins[emp.id] || "").trim();
+    if (!/^\d{4}$/.test(pin)) { alert("El PIN debe tener exactamente 4 números."); return; }
+    const { data, error } = await supabase.rpc("fijar_pin_ponche", { p_empleado: emp.id, p_pin: pin });
+    if (error || !data || !data.ok) { alert("No se pudo guardar el PIN: " + (error ? error.message : (data && data.mensaje) || "error")); return; }
+    setPins({ ...pins, [emp.id]: "" });
+    alert(`PIN de ${emp.nombre} guardado. Dáselo en privado; por seguridad no se puede volver a ver, solo cambiar.`);
+    cargar();
+  }
+  async function aprobarExtra(p) {
+    const lista = (recargarHoras ? await recargarHoras() : null) || registroHoras;
+    const reg = lista.find((r) => r.id === p.registro_id);
+    if (!reg) { alert("No encontré el registro de horas de este ponche."); return; }
+    if (reg.pagoId) { alert("Esas horas ya fueron pagadas. Elimina primero el pago si necesitas cambiarlas."); return; }
+    if (!p.salida_real) return;
+    const horas = horasEntre(reg.entrada, p.salida_real, reg.descansoMin);
+    setRegistroHoras(lista.map((r) => (r.id === reg.id ? { ...r, salida: p.salida_real, horas } : r)));
+    await supabase.from("ponches").update({ extra_aprobada: true }).eq("id", p.id);
+    cargar();
+  }
+  async function descartarExtra(p) {
+    if (!window.confirm("¿Descartar estas horas extra? No se le pagarán.")) return;
+    await supabase.from("ponches").update({ extra_min: 0 }).eq("id", p.id);
+    cargar();
+  }
+  async function cerrarManual(p) {
+    const hora = salidaManual[p.id];
+    if (!hora) { alert("Escribe la hora de salida."); return; }
+    const emp = empleados.find((e) => e.id === p.empleado_id);
+    const lista = (recargarHoras ? await recargarHoras() : null) || registroHoras;
+    const entReal = horaTs24(p.entrada_ts);
+    const entrada = minutosDe(entReal) <= 550 ? "09:00" : entReal;
+    const sab = tipoDiaPorFecha(p.fecha) === "sabado";
+    const descanso = sab ? 0 : 60;
+    const horas = horasEntre(entrada, hora, descanso);
+    if (horas <= 0) { alert("Las horas dan cero. Revisa la hora de salida."); return; }
+    const reg = { id: uid(), empleadoId: p.empleado_id, empleadoNombre: p.empleado_nombre, fecha: p.fecha, entrada, salida: hora, descansoMin: descanso, horas, tardanzaMin: Number(p.tardanza_min) || 0, diasPago: sab ? 0 : diasDelRegistro(horas, emp), diaExtra: false, tipoDia: sab ? "sabado" : "", montoExtra: 0, nota: "Ponche cerrado por el administrador", pagoId: "", creadoEn: new Date().toISOString() };
+    setRegistroHoras([...lista, reg]);
+    await supabase.from("ponches").update({ salida_ts: `${p.fecha}T${hora}:00-04:00`, registro_id: reg.id }).eq("id", p.id);
+    cargar();
+  }
+  async function agregarFeriado() {
+    if (!fFecha || !fNombre.trim()) { alert("Escribe la fecha y el nombre del feriado."); return; }
+    const { error } = await supabase.from("feriados").insert({ id: uid(), fecha: fFecha, nombre: fNombre.trim() });
+    if (error) { alert("No se pudo guardar: " + error.message); return; }
+    setFFecha(""); setFNombre(""); cargar();
+  }
+  async function quitarFeriado(f) {
+    if (!window.confirm(`¿Quitar el feriado "${f.nombre}"?`)) return;
+    await supabase.from("feriados").delete().eq("id", f.id);
+    cargar();
+  }
+
+  const activos = empleados.filter((e) => e.activo !== false);
+  const pendientes = ponches.filter((p) => (p.extra_min > 0 && !p.extra_aprobada) || (!p.salida_ts && p.fecha < hoyRD));
+  const fila = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "9px 14px", borderTop: "1px solid var(--line)", fontSize: 13.5 };
+  const mapa = (lat, lng) => (lat != null && lng != null ? <a href={`https://www.google.com/maps?q=${lat},${lng}`} target="_blank" rel="noreferrer" style={{ marginLeft: 6 }}>ver mapa</a> : null);
+
+  return (
+    <div>
+      <div className="hw-panel" style={{ marginBottom: 14, padding: 14 }}>
+        <div style={{ fontWeight: 700, marginBottom: 6 }}>Enlace de ponche para los empleados</div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <input className="hw-input" readOnly value={enlace} style={{ flex: 1, minWidth: 220 }} data-sin-mayuscula onFocus={(e) => e.target.select()} />
+          <button className="hw-btn small" onClick={copiar}>{copiado ? "¡Copiado!" : "Copiar enlace"}</button>
+          <button className="hw-btn small ghost" onClick={cargar}>{cargando ? "Actualizando..." : "Actualizar"}</button>
+        </div>
+        <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 8 }}>
+          Mándalo por WhatsApp. Cada empleado lo abre, escoge su nombre, escribe su PIN y marca. Lunes a viernes de 9:00 AM a 6:00 PM (1 hora de descanso sin pago) y sábados de 9:00 AM a 12:00 PM. Domingos y feriados no se puede marcar.
+        </div>
+      </div>
+
+      {pendientes.length > 0 && (
+        <div className="hw-panel" style={{ marginBottom: 14, padding: 0, border: "2px solid #E0A526" }}>
+          <div style={{ padding: "12px 14px", fontWeight: 700, background: "#FFF7E0" }}>Pendientes que necesitan tu atención ({pendientes.length})</div>
+          {pendientes.map((p) => (
+            <div key={p.id} style={fila}>
+              <span><b>{p.empleado_nombre}</b> · {fmtFecha(p.fecha)} · entrada {horaTs12(p.entrada_ts)}</span>
+              {p.extra_min > 0 && !p.extra_aprobada ? (
+                <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <span className="hw-badge">{p.extra_min} min extra (salió {fmtHora12(p.salida_real)})</span>
+                  <button className="hw-btn small" onClick={() => aprobarExtra(p)}>Aprobar y pagar</button>
+                  <button className="hw-btn small ghost" onClick={() => descartarExtra(p)}>Descartar</button>
+                </span>
+              ) : (
+                <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <span className="hw-badge" style={{ background: "#FDECEA", color: "#C0392B" }}>Sin salida</span>
+                  <input type="time" className="hw-input" style={{ width: "auto" }} value={salidaManual[p.id] || ""} onChange={(e) => setSalidaManual({ ...salidaManual, [p.id]: e.target.value })} />
+                  <button className="hw-btn small" onClick={() => cerrarManual(p)}>Registrar salida</button>
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="hw-panel" style={{ marginBottom: 14, padding: 0 }}>
+        <div style={{ padding: "12px 14px", fontWeight: 700 }}>Ponches recientes</div>
+        {ponches.length === 0 && <div style={{ ...fila, color: "var(--muted)" }}>Todavía nadie ha marcado.</div>}
+        {ponches.slice(0, 60).map((p) => (
+          <div key={p.id} style={fila}>
+            <span><b>{p.empleado_nombre}</b> · {fmtFecha(p.fecha)}</span>
+            <span>
+              Entrada <b>{horaTs12(p.entrada_ts)}</b>{mapa(p.entrada_lat, p.entrada_lng)}
+              {" · "}Salida <b>{p.salida_ts ? horaTs12(p.salida_ts) : p.fecha === hoyRD ? "trabajando..." : "—"}</b>{mapa(p.salida_lat, p.salida_lng)}
+              {p.tardanza_min > 0 && <span className="hw-badge" style={{ marginLeft: 6, background: "#FDECEA", color: "#C0392B" }}>Tarde {p.tardanza_min} min</span>}
+              {p.salida_anticipada && <span className="hw-badge" style={{ marginLeft: 6 }}>Salió antes</span>}
+              {p.extra_aprobada && <span className="hw-badge" style={{ marginLeft: 6 }}>Extra aprobada</span>}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <div className="hw-panel" style={{ marginBottom: 14, padding: 0 }}>
+        <div style={{ padding: "12px 14px", fontWeight: 700 }}>PIN de cada empleado</div>
+        {activos.map((e) => (
+          <div key={e.id} style={fila}>
+            <span><b>{e.nombre}</b> {conPin.includes(e.id) ? <span className="hw-badge" style={{ marginLeft: 6 }}>Tiene PIN</span> : <span className="hw-badge" style={{ marginLeft: 6, background: "#FDECEA", color: "#C0392B" }}>Sin PIN</span>}</span>
+            <span style={{ display: "flex", gap: 6 }}>
+              <input className="hw-input" style={{ width: 90, textAlign: "center" }} inputMode="numeric" maxLength={4} placeholder="4 números" data-sin-mayuscula value={pins[e.id] || ""} onChange={(ev) => setPins({ ...pins, [e.id]: ev.target.value.replace(/\D/g, "").slice(0, 4) })} />
+              <button className="hw-btn small" onClick={() => asignarPin(e)}>{conPin.includes(e.id) ? "Cambiar PIN" : "Asignar PIN"}</button>
+            </span>
+          </div>
+        ))}
+        {activos.length === 0 && <div style={{ ...fila, color: "var(--muted)" }}>No hay empleados activos.</div>}
+      </div>
+
+      <div className="hw-panel" style={{ padding: 0 }}>
+        <div style={{ padding: "12px 14px", fontWeight: 700 }}>Feriados (ese día no se puede marcar)</div>
+        <div style={{ ...fila, justifyContent: "flex-start" }}>
+          <input type="date" className="hw-input" style={{ width: "auto" }} value={fFecha} onChange={(e) => setFFecha(e.target.value)} />
+          <input className="hw-input" style={{ flex: 1, minWidth: 160 }} placeholder="Nombre del feriado" value={fNombre} onChange={(e) => setFNombre(e.target.value)} />
+          <button className="hw-btn small" onClick={agregarFeriado}>Agregar</button>
+        </div>
+        {feriados.map((f) => (
+          <div key={f.id} style={fila}>
+            <span>{fmtFecha(f.fecha)} · {f.nombre}</span>
+            <button className="hw-btn small ghost" onClick={() => quitarFeriado(f)}>Quitar</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -6831,6 +7122,8 @@ export default function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
+  const esPonche = /^\/ponche\/?$/i.test(window.location.pathname) || window.location.search.includes("ponche") || window.location.hash === "#ponche";
+  if (esPonche) return <PonchePublico />;
   if (cargando) {
     return <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(255,255,255,0.6)", background: "#0c1420" }}>Cargando...</div>;
   }
