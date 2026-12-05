@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabaseClient";
 
 // Mapea nombres de campo camelCase (los que usa la app) a snake_case (los que
@@ -176,5 +176,15 @@ export function useSupabaseState(table) {
     })();
   }, [state, loaded, table]);
 
-  return [state, setState];
+  // Vuelve a leer la tabla (por ejemplo, para ver registros que se crearon desde otro celular). No escribe nada.
+  const recargar = useCallback(async () => {
+    const { data, error } = await supabase.from(table).select("*").order("creado_en", { ascending: true });
+    if (error) return null;
+    const mapeado = (data || []).map(fromDbRow);
+    prevRef.current = mapeado;
+    setState(mapeado);
+    return mapeado;
+  }, [table]);
+
+  return [state, setState, recargar];
 }
