@@ -1017,9 +1017,16 @@ function Login() {
     e.preventDefault();
     setError("");
     setCargando(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
     setCargando(false);
-    if (error) { setError("Correo o contraseña incorrectos."); return; }
+    if (error) {
+      const m = (error.message || "").toLowerCase();
+      if (m.includes("not confirmed")) setError("Este usuario todavía no está confirmado. En Supabase (Authentication → Users) abra el usuario y confírmelo, o créelo de nuevo marcando Auto Confirm User.");
+      else if (m.includes("rate limit") || error.status === 429) setError("Demasiados intentos seguidos. Espere unos minutos e intente de nuevo.");
+      else if (m.includes("invalid login") || m.includes("invalid credentials")) setError("Correo o contraseña incorrectos. Si el usuario es nuevo, verifique en Supabase que el correo esté escrito igual y que tenga la contraseña que usted creó.");
+      else setError("No se pudo entrar: " + error.message);
+      return;
+    }
     try {
       if (recordar) localStorage.setItem("hw_correo_recordado", email);
       else localStorage.removeItem("hw_correo_recordado");
