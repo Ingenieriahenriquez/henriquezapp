@@ -5196,7 +5196,6 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
     <div>
       <div className="hw-header">
         <div><div className="hw-title">Gastos</div><div className="hw-sub">Servicios, pagos y otros gastos del negocio — si es por transferencia, se debita solo de tu cuenta predeterminada</div></div>
-        <button className="hw-btn" onClick={abrirNueva}><Plus size={15} /> Nuevo gasto</button>
       </div>
 
       <div className="hw-grid" style={{ marginBottom: 16 }}>
@@ -5210,6 +5209,12 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
           <div className="hw-kpi-top"><div className="hw-kpi-icon" style={{ background: "var(--accent-soft)" }}><Coins size={17} color="var(--accent2)" /></div></div>
           <div className="hw-kpi-label">Total histórico</div>
           <div className="hw-kpi-value">{money(totalGeneral)}</div>
+        </div>
+        <div className="hw-card" role="button" tabIndex={0} onClick={abrirNueva} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirNueva(); } }}
+          style={{ cursor: "pointer", background: "linear-gradient(135deg, var(--accent), var(--accent2))", border: "none", color: "#fff" }}>
+          <div className="hw-kpi-top"><div className="hw-kpi-icon" style={{ background: "rgba(255,255,255,0.22)" }}><Plus size={19} color="#fff" /></div></div>
+          <div className="hw-kpi-label" style={{ color: "rgba(255,255,255,0.9)" }}>Registrar</div>
+          <div className="hw-kpi-value" style={{ color: "#fff" }}>Nuevo gasto</div>
         </div>
       </div>
 
