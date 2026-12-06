@@ -3135,6 +3135,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
   const [estadoPago, setEstadoPago] = useState("Pagada");
   const [aplicaItbis, setAplicaItbis] = useState(true);
   const [tipoComprobante, setTipoComprobante] = useState("Consumidor Final");
+  const [fechaFactura, setFechaFactura] = useState(new Date().toISOString().slice(0, 10));
   const [ncfManualTexto, setNcfManualTexto] = useState("");
   const [items, setItems] = useState([{ nombre: "", cantidad: 1, precio: 0 }]);
   const [filtroCorte, setFiltroCorte] = useState("todos");
@@ -3160,6 +3161,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
   function abrirNueva() {
     setIntentadoFac(false);
     setEditingId(null);
+    setFechaFactura(new Date().toISOString().slice(0, 10));
     setClienteId("");
     setMetodo("Transferencia");
     setEstadoPago("Pagada");
@@ -3176,6 +3178,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
   function abrirEdicion(f) {
     setIntentadoFac(false);
     setEditingId(f.id);
+    setFechaFactura(f.fecha || new Date().toISOString().slice(0, 10));
     setClienteId(f.clienteId || clientes.find((c) => c.nombre === f.clienteNombre)?.id || "");
     setMetodo(f.metodo);
     setEstadoPago(f.estado === "Pendiente" ? "Pendiente" : f.estado === "Abonada" ? "Abonada" : "Pagada");
@@ -3192,6 +3195,8 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
     const cliente = clientes.find((c) => c.id === clienteId);
     if (!cliente) { alert("Selecciona el cliente antes de guardar la factura."); return; }
     if (items.every((i) => !i.nombre)) { alert("Agrega al menos un producto o servicio."); return; }
+    if (!fechaFactura) { alert("Elige la fecha de la factura."); return; }
+    if (fechaFactura > new Date().toISOString().slice(0, 10)) { alert("La fecha de la factura no puede ser futura."); return; }
     const esManual = tipoComprobante !== "Consumidor Final" && tipoComprobante !== "Factura de Consumo";
     if (esManual && !ncfManualTexto.trim()) { alert("Escribe el número de comprobante para este tipo de factura."); return; }
     if (editingId) {
@@ -3199,7 +3204,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
       const itemsFinales = items.filter((i) => i.nombre);
       const estadoFinal = original?.estado === "Anulada" || original?.estado === "Abonada" ? original.estado : estadoPago;
       setFacturas(facturas.map((f) => (f.id === editingId ? {
-        ...f, clienteId: cliente.id, clienteNombre: cliente.nombre, items: itemsFinales, metodo,
+        ...f, fecha: fechaFactura, clienteId: cliente.id, clienteNombre: cliente.nombre, items: itemsFinales, metodo,
         estado: estadoFinal, aplicaItbis, notaImportante: notaImportante.trim(),
         tipoComprobante, ncfManual: esManual, ncf: esManual ? ncfManualTexto.trim() : f.ncf,
       } : f)));
@@ -3238,14 +3243,14 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
       }
       const nueva = {
         id: uid(), ncf: esManual ? ncfManualTexto.trim() : nextNcf(facturas), clienteId: cliente.id, clienteNombre: cliente.nombre,
-        fecha: new Date().toISOString().slice(0, 10), creadoEn: new Date().toISOString(), items: items.filter((i) => i.nombre), metodo, estado: estadoPago, abono: 0, aplicaItbis, notaImportante: notaImportante.trim(),
+        fecha: fechaFactura, creadoEn: new Date().toISOString(), items: items.filter((i) => i.nombre), metodo, estado: estadoPago, abono: 0, aplicaItbis, notaImportante: notaImportante.trim(),
         tipoComprobante, ncfManual: esManual,
       };
       setFacturas([...facturas, nueva]);
       // Avance (adelanto): se registra como el primer abono de la factura. Si fue por transferencia,
       // también entra a la cuenta bancaria predeterminada.
       if (estadoPago === "Abonada" && setAbonosPagos) {
-        const abonoInicial = { id: uid(), facturaId: nueva.id, monto: montoAvance, fecha: new Date().toISOString().slice(0, 10), metodo, nota: "Avance inicial" };
+        const abonoInicial = { id: uid(), facturaId: nueva.id, monto: montoAvance, fecha: fechaFactura, metodo, nota: "Avance inicial" };
         let movInicial = null;
         if (metodo === "Transferencia" && setMovimientosBancarios) {
           const cuentaAv = cuentasBancarias.find((c) => c.esPredeterminada) || cuentasBancarias.find((c) => !esCuentaCredito(c));
@@ -3430,6 +3435,10 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
             )}
                   <FieldRow label="Cliente *">
                     <div className={intentadoFac && !clienteId ? "hw-falta-wrap" : ""}><SelectorCliente clientes={clientes} value={clienteId} onChange={setClienteId} /></div>
+                  </FieldRow>
+                  <FieldRow label="Fecha de la factura">
+                    <input className="hw-input" type="date" max={new Date().toISOString().slice(0, 10)} value={fechaFactura} onChange={(e) => setFechaFactura(e.target.value)} />
+                    {fechaFactura !== new Date().toISOString().slice(0, 10) && <div style={{ fontSize: 11.5, color: "#9A5B00", marginTop: 4 }}>Esta factura saldrá con la fecha {fmtFecha(fechaFactura)}, no con la de hoy.</div>}
                   </FieldRow>
                 </div>
               </div>
