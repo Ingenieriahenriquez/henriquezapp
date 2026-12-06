@@ -5532,7 +5532,7 @@ function generarReciboNominaPDF(p, emp, negocio, registros = []) {
   const sep = () => { pdf.setDrawColor(190, 194, 202); pdf.setLineWidth(0.3); pdf.line(M, y - 3.2, W - M, y - 3.2); };
   const sub = (txt) => { pdf.setFont("helvetica", "bold"); pdf.setFontSize(9); pdf.setTextColor(90, 96, 108); pdf.text(txt, M + 3, y); y += 5.4; };
 
-  const horasTxt = p.modalidad === "Por día" && num(p.dias) ? ` (${num(p.dias)} días × ${fmtRD(p.tarifaDia)})`
+  const horasTxt = emp?.ocultarHorasRecibo ? "" : p.modalidad === "Por día" && num(p.dias) ? ` (${num(p.dias)} días × ${fmtRD(p.tarifaDia)})`
     : p.modalidad === "Por hora" && num(p.horasOrdinarias) ? ` (${num(p.horasOrdinarias)} h × ${fmtRD(p.salarioHora)})`
     : num(p.horasOrdinarias) ? ` (${num(p.horasOrdinarias)} h)` : "";
   const ordinario = num(p.salarioOrdinario) || num(p.sueldoBase);
@@ -5726,6 +5726,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
   const [eHExt, setEHExt] = useState("");
   const [eHDob, setEHDob] = useState("");
   const [eLey, setELey] = useState(true);
+  const [eOcultarHoras, setEOcultarHoras] = useState(false);
   const [eOtrosImp, setEOtrosImp] = useState("");
   const [eHoraAcordada, setEHoraAcordada] = useState("08:30");
   const [eJornada, setEJornada] = useState("8");
@@ -5847,7 +5848,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
     setEFotoFrente(""); setEFotoReverso(""); setEHoraAcordada("08:30"); setEJornada("8"); setEProporcional(true);
     setEditEmpId(null); setECodigo(siguienteCodigo()); setENombre(""); setECedula(""); setEDepto(""); setECargo(""); setETelefono("");
     setEIngreso(hoy); setEModalidad("Quincenal"); setEPagoDia(""); setEMensual(""); setEHora(""); setEHOrd(""); setEHExt(""); setEHDob("");
-    setELey(true); setEOtrosImp(""); setEPrestamo(false); setEPrestMonto(""); setEPrestCuota(""); setEPrestSaldo("");
+    setELey(true); setEOcultarHoras(false); setEOtrosImp(""); setEPrestamo(false); setEPrestMonto(""); setEPrestCuota(""); setEPrestSaldo("");
     setOpenEmp(true);
   }
   function abrirEditarEmpleado(e) {
@@ -5858,7 +5859,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
     const mensual = e.salarioMensual != null ? n(e.salarioMensual) : n(e.sueldo) * ppyEd / 12;
     setEMensual(mensual ? String(r2(mensual * 12 / ppyEd)) : ""); setEHora(e.salarioHora ? String(e.salarioHora) : "");
     setEHOrd(e.horasOrdinarias ? String(e.horasOrdinarias) : ""); setEHExt(e.horasExtras ? String(e.horasExtras) : ""); setEHDob(e.horasDobles ? String(e.horasDobles) : "");
-    setELey(e.aplicaLey !== false); setEOtrosImp(e.otrosImpuestos ? String(e.otrosImpuestos) : "");
+    setELey(e.aplicaLey !== false); setEOcultarHoras(e.ocultarHorasRecibo === true); setEOtrosImp(e.otrosImpuestos ? String(e.otrosImpuestos) : "");
     const tiene = n(e.prestamoMonto) > 0 || n(e.prestamoSaldo) > 0;
     setEPrestamo(tiene); setEPrestMonto(e.prestamoMonto ? String(e.prestamoMonto) : ""); setEPrestCuota(e.prestamoCuota ? String(e.prestamoCuota) : ""); setEPrestSaldo(e.prestamoSaldo != null && tiene ? String(e.prestamoSaldo) : "");
     setOpenEmp(true);
@@ -5876,7 +5877,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
       fechaIngreso: eIngreso, modalidad: eModalidad, periodicidad: ePeriodicidad, pagoDia: n(ePagoDia),
       salarioMensual: eEsHora || eEsDia ? 0 : r2(mensualE), salarioHora: eEsHora ? r2(horaE * 100) / 100 : (eHora !== "" ? n(eHora) : 0),
       horasOrdinarias: eEsHora || eEsDia ? 0 : (eHOrd !== "" ? n(eHOrd) : 0), horasExtras: eEsHora || eEsDia ? 0 : n(eHExt), horasDobles: eEsHora || eEsDia ? 0 : n(eHDob),
-      sueldo: eEsHora || eEsDia ? 0 : n(eMensual), aplicaLey: eLey, otrosImpuestos: n(eOtrosImp),
+      sueldo: eEsHora || eEsDia ? 0 : n(eMensual), aplicaLey: eLey, ocultarHorasRecibo: eOcultarHoras, otrosImpuestos: n(eOtrosImp),
       fotoCedula: eFotoFrente, fotoCedulaReverso: eFotoReverso,
       horaAcordada: eHoraAcordada, jornadaHoras: n(eJornada) > 0 ? n(eJornada) : 8, pagoProporcional: eProporcional,
       prestamoMonto: ePrestamo ? n(ePrestMonto) : 0, prestamoCuota: ePrestamo ? n(ePrestCuota) : 0, prestamoSaldo: saldo,
@@ -6730,6 +6731,10 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
               <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13.5, marginBottom: 8 }}>
                 <input type="checkbox" checked={eLey} onChange={(e) => setELey(e.target.checked)} />
                 Aplicar descuentos de ley (ARS, AFP e ISR)
+              </label>
+              <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13.5, marginBottom: 8 }}>
+                <input type="checkbox" checked={eOcultarHoras} onChange={(e) => setEOcultarHoras(e.target.checked)} />
+                No mostrar las horas ni la tarifa en el recibo impreso
               </label>
               <div style={{ fontSize: 13.5, lineHeight: 1.55 }}>
                 <div style={{ fontWeight: 600, fontSize: 12.5, color: "var(--muted)" }}>Seguros</div>
