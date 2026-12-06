@@ -304,6 +304,14 @@ function ChatSoporte({ negocio }) {
   );
 }
 
+// Gastos personales: lo que el dueño paga de su bolsillo y se descuenta de su sueldo (no afecta la ganancia del negocio)
+const CATEGORIAS_PERSONALES = ["Almuerzo", "Desayuno", "Cena", "Placeres", "Colegio Jefferson H.", "Escolares Jefferson", "Niño Jesús Jefferson", "Otros Jefferson"];
+const esGastoPersonal = (g) => (g.tipoGasto === "personal" ? true : g.tipoGasto === "empresa" ? false : CATEGORIAS_PERSONALES.includes(g.categoria));
+function agruparPorCategoria(lista) {
+  const m = {};
+  lista.forEach((g) => { const c = g.categoria || "Otro"; if (!m[c]) m[c] = { categoria: c, total: 0, cantidad: 0 }; m[c].total += Number(g.monto) || 0; m[c].cantidad += 1; });
+  return Object.values(m).sort((a, b) => b.total - a.total);
+}
 // Fecha local en formato aaaa-mm-dd
 function fechaLocalISO(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -359,27 +367,32 @@ function generarReporteGananciaPDF(r, negocio) {
   linea("Ventas (sin ITBIS)", money(r.ventas));
   linea("Costo de lo vendido", "- " + money(r.costoVendido));
   linea("Ganancia bruta", money(r.gananciaBruta), { bold: true });
-  linea("Gastos", "- " + money(r.gastos));
+  linea("Gastos de la empresa", "- " + money(r.gastos));
   linea("Nómina (total ganado)", "- " + money(r.nomina));
   linea("Ganancia neta", money(r.gananciaNeta), { bold: true, size: 12, color: r.gananciaNeta < 0 ? [198, 40, 40] : [27, 120, 70], alto: 8 });
   y += 2;
   linea("Inversión en compras a suplidores (informativo)", money(r.inversion), { color: [90, 96, 108] });
+  linea("Gastos personales (a descontar de tu sueldo, aparte)", money(r.gastosPersonal), { color: [90, 96, 108] });
   const lista = (titulo, filas, cols) => {
     if (!filas.length) return;
     tit(titulo);
     filas.forEach((f) => { nuevaPag(6); pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(16, 24, 39); pdf.text(cols[0](f), M + 1, y); pdf.text(String(cols[1](f)).slice(0, 52), M + 28, y); pdf.text(cols[2](f), W - M, y, { align: "right" }); y += 5.2; });
   };
-  if (r.gastosPorCategoria?.length) {
-    tit("Gastos por categoría");
-    r.gastosPorCategoria.forEach((c) => {
+  const porCat = (titulo, arr, total) => {
+    if (!arr?.length) return;
+    tit(titulo);
+    arr.forEach((c) => {
       nuevaPag(6); pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(16, 24, 39);
       pdf.text(`${c.categoria} (${c.cantidad})`, M + 1, y);
-      pdf.text(`${(r.gastos > 0 ? (c.total / r.gastos) * 100 : 0).toFixed(1)}%`, W - M - 40, y, { align: "right" });
+      pdf.text(`${(total > 0 ? (c.total / total) * 100 : 0).toFixed(1)}%`, W - M - 40, y, { align: "right" });
       pdf.text(money(c.total), W - M, y, { align: "right" }); y += 5.2;
     });
-  }
+  };
+  porCat("Gastos de la empresa por categoría", r.gastosPorCategoria, r.gastos);
+  porCat("Gastos personales por categoría", r.personalPorCategoria, r.gastosPersonal);
   lista("Compras a suplidores", r.listaCompras, [(f) => fmtFecha(f.fecha), (f) => f.suplidor || "", (f) => money(f.total)]);
-  lista("Gastos", r.listaGastos, [(f) => fmtFecha(f.fecha), (f) => f.concepto || "", (f) => money(f.monto)]);
+  lista("Gastos de la empresa", r.listaGastosEmp, [(f) => fmtFecha(f.fecha), (f) => f.concepto || "", (f) => money(f.monto)]);
+  lista("Gastos personales", r.listaGastosPers, [(f) => fmtFecha(f.fecha), (f) => f.concepto || "", (f) => money(f.monto)]);
   lista("Nómina pagada", r.listaNomina, [(f) => fmtFecha(f.fecha), (f) => f.empleadoNombre || "", (f) => money(f.totalGanado)]);
   pdf.save(`reporte-ganancia-${r.desde}-a-${r.hasta}.pdf`);
 }
@@ -427,14 +440,14 @@ function Reportes({ facturas, abonosPagos, productos = [], compras = [], gastos 
   const ventasSinItbis = enRango.reduce((s, f) => s + calcTotal(f.items, f.aplicaItbis).sub, 0);
   const costoVendido = enRango.reduce((s, f) => s + (f.items || []).reduce((s2, it) => s2 + (costoPorNombre[it.nombre] ?? 0) * Number(it.cantidad), 0), 0);
   const gananciaBruta = ventasSinItbis - costoVendido;
-  const totalGastos = listaGastos.reduce((s, g) => s + (Number(g.monto) || 0), 0);
+  const listaGastosEmp = useMemo(() => listaGastos.filter((g) => !esGastoPersonal(g)), [listaGastos]);
+  const listaGastosPers = useMemo(() => listaGastos.filter((g) => esGastoPersonal(g)), [listaGastos]);
+  const totalGastos = listaGastosEmp.reduce((s, g) => s + (Number(g.monto) || 0), 0);
+  const totalPersonal = listaGastosPers.reduce((s, g) => s + (Number(g.monto) || 0), 0);
   const totalNomina = listaNomina.reduce((s, p) => s + (Number(p.totalGanado) || 0), 0);
   const gananciaNeta = gananciaBruta - totalGastos - totalNomina;
-  const gastosPorCategoria = useMemo(() => {
-    const m = {};
-    listaGastos.forEach((g) => { const c = g.categoria || "Otro"; if (!m[c]) m[c] = { categoria: c, total: 0, cantidad: 0 }; m[c].total += Number(g.monto) || 0; m[c].cantidad += 1; });
-    return Object.values(m).sort((a, b) => b.total - a.total);
-  }, [listaGastos]);
+  const gastosPorCategoria = useMemo(() => agruparPorCategoria(listaGastosEmp), [listaGastosEmp]);
+  const personalPorCategoria = useMemo(() => agruparPorCategoria(listaGastosPers), [listaGastosPers]);
   const inversion = listaCompras.reduce((s, c) => s + (Number(c.total) || 0), 0);
 
   const totalCobrado = enRango.reduce((s, f) => {
@@ -484,13 +497,13 @@ function Reportes({ facturas, abonosPagos, productos = [], compras = [], gastos 
       <div className="hw-panel" style={{ marginBottom: 16, padding: 0 }}>
         <div style={{ padding: "14px 16px", fontWeight: 700, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <span>Inversión y ganancia · {fmtFecha(desde)} al {fmtFecha(hasta)}</span>
-          <button className="hw-btn small ghost" onClick={() => generarReporteGananciaPDF({ desde, hasta, ventas: ventasSinItbis, costoVendido, gananciaBruta, gastos: totalGastos, nomina: totalNomina, gananciaNeta, inversion, listaCompras, listaGastos, listaNomina, gastosPorCategoria }, negocio)}><FileText size={13} /> Descargar PDF</button>
+          <button className="hw-btn small ghost" onClick={() => generarReporteGananciaPDF({ desde, hasta, ventas: ventasSinItbis, costoVendido, gananciaBruta, gastos: totalGastos, gastosPersonal: totalPersonal, nomina: totalNomina, gananciaNeta, inversion, listaCompras, listaGastosEmp, listaGastosPers, listaNomina, gastosPorCategoria, personalPorCategoria }, negocio)}><FileText size={13} /> Descargar PDF</button>
         </div>
         {[
           ["Ventas (sin ITBIS)", money(ventasSinItbis), false],
           ["Costo de lo vendido", "- " + money(costoVendido), false],
           ["Ganancia bruta", money(gananciaBruta), true],
-          ["Gastos", "- " + money(totalGastos), false],
+          ["Gastos de la empresa", "- " + money(totalGastos), false],
           ["Nómina (total ganado)", "- " + money(totalNomina), false],
         ].map(([t, v, fuerte]) => (
           <div key={t} style={{ display: "flex", justifyContent: "space-between", padding: "9px 16px", borderTop: "1px solid var(--line)", fontWeight: fuerte ? 700 : 400 }}><span>{t}</span><span>{v}</span></div>
@@ -503,8 +516,8 @@ function Reportes({ facturas, abonosPagos, productos = [], compras = [], gastos 
           La inversión es lo que compró en el período; el costo de lo vendido es lo que costó lo que vendió. Por eso son cifras distintas. El costo usa el costo actual de cada producto, así que es un estimado.
         </div>
         <div style={{ borderTop: "1px solid var(--line)", padding: "12px 16px" }}>
-          <div style={{ fontWeight: 700, marginBottom: 8 }}>¿En qué se fue el dinero de los gastos?</div>
-          {gastosPorCategoria.length === 0 && <div style={{ color: "var(--muted)", fontSize: 13 }}>Sin gastos en este período.</div>}
+          <div style={{ fontWeight: 700, marginBottom: 8 }}>¿En qué se fue el dinero de los gastos de la empresa?</div>
+          {gastosPorCategoria.length === 0 && <div style={{ color: "var(--muted)", fontSize: 13 }}>Sin gastos de la empresa en este período.</div>}
           {gastosPorCategoria.map((c) => {
             const pct = totalGastos > 0 ? (c.total / totalGastos) * 100 : 0;
             return (
@@ -520,9 +533,31 @@ function Reportes({ facturas, abonosPagos, productos = [], compras = [], gastos 
             );
           })}
         </div>
+        <div style={{ borderTop: "2px solid #8E6BBF", padding: "12px 16px", background: "#F6F1FC" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontWeight: 800, marginBottom: 2 }}>
+            <span>Gastos personales (a descontar de tu sueldo)</span><span>{money(totalPersonal)}</span>
+          </div>
+          <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 8 }}>No se restan de la ganancia del negocio.</div>
+          {personalPorCategoria.length === 0 && <div style={{ color: "var(--muted)", fontSize: 13 }}>Sin gastos personales en este período.</div>}
+          {personalPorCategoria.map((c) => {
+            const pct = totalPersonal > 0 ? (c.total / totalPersonal) * 100 : 0;
+            return (
+              <div key={c.categoria} style={{ marginBottom: 9 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}>
+                  <span>{c.categoria} <span style={{ color: "var(--muted)" }}>({c.cantidad})</span></span>
+                  <span><b>{money(c.total)}</b> · {pct.toFixed(1)}%</span>
+                </div>
+                <div style={{ height: 7, borderRadius: 4, background: "#E3D6F3", marginTop: 3 }}>
+                  <div style={{ width: pct + "%", height: "100%", borderRadius: 4, background: "#8E6BBF" }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
         {[
           ["Compras a suplidores", listaCompras, (c) => c.suplidor, (c) => c.total],
-          ["Gastos", listaGastos, (g) => g.concepto, (g) => g.monto],
+          ["Gastos de la empresa", listaGastosEmp, (g) => g.concepto, (g) => g.monto],
+          ["Gastos personales", listaGastosPers, (g) => g.concepto, (g) => g.monto],
           ["Nómina pagada", listaNomina, (p) => p.empleadoNombre, (p) => p.totalGanado],
         ].map(([titulo, lista, nombre, monto]) => (
           <details key={titulo} style={{ borderTop: "1px solid var(--line)" }}>
@@ -4932,6 +4967,7 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
   const [editingId, setEditingId] = useState(null);
   const [concepto, setConcepto] = useState("");
   const [categoria, setCategoria] = useState(CATEGORIAS_GASTO[0]);
+  const [tipoGasto, setTipoGasto] = useState("empresa");
   const [monto, setMonto] = useState("");
   const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10));
   const [metodo, setMetodo] = useState("Transferencia");
@@ -5025,6 +5061,7 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
     setEditingId(null);
     setConcepto("");
     setCategoria(CATEGORIAS_GASTO[0]);
+    setTipoGasto(esGastoPersonal({ categoria: CATEGORIAS_GASTO[0] }) ? "personal" : "empresa");
     setMonto("");
     setFecha(new Date().toISOString().slice(0, 10));
     setMetodo("Transferencia");
@@ -5038,6 +5075,7 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
     setEditingId(g.id);
     setConcepto(g.concepto);
     setCategoria(g.categoria || CATEGORIAS_GASTO[0]);
+    setTipoGasto(esGastoPersonal(g) ? "personal" : "empresa");
     setMonto(String(g.monto));
     setFecha(g.fecha);
     setMetodo(g.metodo);
@@ -5077,13 +5115,13 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
     const descripcion = `Gasto: ${concepto.trim()}`;
     if (editingId) {
       setGastos(gastos.map((g) => (g.id === editingId ? {
-        ...g, concepto: concepto.trim(), categoria, monto: Number(monto), fecha, metodo, nota: nota.trim(),
+        ...g, concepto: concepto.trim(), categoria, tipoGasto, monto: Number(monto), fecha, metodo, nota: nota.trim(),
         direccion: direccionG.trim(), rnc: rncG.trim(), tipoComprobante: tipoCompG,
       } : g)));
       sincronizarMovimiento(editingId, metodo, Number(monto), descripcion);
     } else {
       const nuevo = {
-        id: uid(), concepto: concepto.trim(), categoria, monto: Number(monto), fecha,
+        id: uid(), concepto: concepto.trim(), categoria, tipoGasto, monto: Number(monto), fecha,
         creadoEn: new Date().toISOString(), metodo, nota: nota.trim(),
         direccion: direccionG.trim(), rnc: rncG.trim(), tipoComprobante: tipoCompG,
       };
@@ -5184,7 +5222,7 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
                     </div>
                   )}
                 </td>
-                <td>{g.categoria}</td>
+                <td>{g.categoria}{esGastoPersonal(g) && <span className="hw-badge" style={{ marginLeft: 6, background: "#EFE6FA", color: "#6B3FA0" }}>Personal</span>}</td>
                 <td>{g.metodo}{g.metodo === "Transferencia" && <span className="hw-badge blue" style={{ marginLeft: 6 }}>Auto</span>}</td>
                 <td>{money(g.monto)}</td>
                 <td style={{ display: "flex", gap: 6 }}>
@@ -5219,12 +5257,18 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
             <FieldRow label="Lugar donde se hizo el consumo *"><input className="hw-input" value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Ej: Ferretería, supermercado, estación de combustible" /></FieldRow>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               <FieldRow label="Categoría">
-                <select className="hw-input" value={categoria} onChange={(e) => setCategoria(e.target.value)}>
+                <select className="hw-input" value={categoria} onChange={(e) => { setCategoria(e.target.value); setTipoGasto(esGastoPersonal({ categoria: e.target.value }) ? "personal" : "empresa"); }}>
                   {CATEGORIAS_GASTO.map((c) => <option key={c}>{c}</option>)}
                 </select>
               </FieldRow>
               <FieldRow label="Fecha"><input className="hw-input" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></FieldRow>
             </div>
+            <FieldRow label="Este gasto es de">
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="button" className={"hw-btn small " + (tipoGasto === "empresa" ? "" : "ghost")} style={{ flex: 1, justifyContent: "center" }} onClick={() => setTipoGasto("empresa")}>Empresa</button>
+                <button type="button" className={"hw-btn small " + (tipoGasto === "personal" ? "" : "ghost")} style={{ flex: 1, justifyContent: "center" }} onClick={() => setTipoGasto("personal")}>Personal (de mi sueldo)</button>
+              </div>
+            </FieldRow>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               <FieldRow label="RNC del lugar"><input className="hw-input" value={rncG} onChange={(e) => setRncG(e.target.value)} placeholder="Ej: 1-31-12345-6" /></FieldRow>
               <FieldRow label="Tipo de comprobante">
