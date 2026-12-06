@@ -306,7 +306,8 @@ function ChatSoporte({ negocio }) {
 
 // Gastos personales: lo que el dueño paga de su bolsillo y se descuenta de su sueldo (no afecta la ganancia del negocio)
 const CATEGORIAS_PERSONALES = ["Almuerzo", "Desayuno", "Cena", "Placeres", "Colegio Jefferson H.", "Escolares Jefferson", "Niño Jesús Jefferson", "Otros Jefferson"];
-const esGastoPersonal = (g) => (g.tipoGasto === "personal" ? true : g.tipoGasto === "empresa" ? false : CATEGORIAS_PERSONALES.includes(g.categoria));
+// El tipo depende solo de la categoría: si algún día cambia la lista de arriba, cambia también en todos los gastos anteriores
+const esGastoPersonal = (g) => CATEGORIAS_PERSONALES.includes(g.categoria);
 function agruparPorCategoria(lista) {
   const m = {};
   lista.forEach((g) => { const c = g.categoria || "Otro"; if (!m[c]) m[c] = { categoria: c, total: 0, cantidad: 0 }; m[c].total += Number(g.monto) || 0; m[c].cantidad += 1; });
@@ -5108,7 +5109,7 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
     setEditingId(g.id);
     setConcepto(g.concepto);
     setCategoria(g.categoria || CATEGORIAS_GASTO[0]);
-    setTipoGasto(esGastoPersonal(g) ? "personal" : "empresa");
+    setTipoGasto(esGastoPersonal({ categoria: g.categoria || CATEGORIAS_GASTO[0] }) ? "personal" : "empresa");
     setMonto(String(g.monto));
     setFecha(g.fecha);
     setMetodo(g.metodo);
@@ -5299,10 +5300,10 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
               <FieldRow label="Fecha"><input className="hw-input" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></FieldRow>
             </div>
             <FieldRow label="Este gasto es de">
-              <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" className={"hw-btn small " + (tipoGasto === "empresa" ? "" : "ghost")} style={{ flex: 1, justifyContent: "center" }} onClick={() => setTipoGasto("empresa")}>Empresa</button>
-                <button type="button" className={"hw-btn small " + (tipoGasto === "personal" ? "" : "ghost")} style={{ flex: 1, justifyContent: "center" }} onClick={() => setTipoGasto("personal")}>Personal (de mi sueldo)</button>
+              <div style={{ padding: "10px 12px", borderRadius: 10, fontWeight: 700, fontSize: 14, textAlign: "center", ...(tipoGasto === "personal" ? { background: "#EFE6FA", color: "#6B3FA0", border: "1px solid #C9B2E8" } : { background: "var(--accent-soft)", color: "var(--accent)", border: "1px solid var(--accent)" }) }}>
+                {tipoGasto === "personal" ? "Personal (de mi sueldo)" : "Empresa"}
               </div>
+              <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 4 }}>Se escoge solo según la categoría.</div>
             </FieldRow>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               <FieldRow label="RNC del lugar"><input className="hw-input" value={rncG} onChange={(e) => setRncG(e.target.value)} placeholder="Ej: 1-31-12345-6" /></FieldRow>
