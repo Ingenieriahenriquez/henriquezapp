@@ -4975,6 +4975,29 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
   const [direccionG, setDireccionG] = useState("");
   const [rncG, setRncG] = useState("");
   const [tipoCompG, setTipoCompG] = useState("");
+  const [telG, setTelG] = useState("");
+  const [avisoLugar, setAvisoLugar] = useState("");
+
+  // Lugares ya usados: se toman de los gastos anteriores (RNC, teléfono y dirección más recientes de cada uno)
+  const claveLugar = (t) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const lugaresGuardados = useMemo(() => {
+    const mapa = new Map();
+    [...gastos].sort((a, b) => (a.creadoEn || a.fecha || "").localeCompare(b.creadoEn || b.fecha || "")).forEach((g) => {
+      const nombre = (g.concepto || "").trim();
+      if (!nombre) return;
+      const k = claveLugar(nombre);
+      const prev = mapa.get(k) || {};
+      mapa.set(k, { nombre, rnc: g.rnc || prev.rnc || "", tel: g.telefono || prev.tel || "", dir: g.direccion || prev.dir || "" });
+    });
+    return [...mapa.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  }, [gastos]);
+  function elegirLugar(nombre) {
+    if (editingId) return;
+    const l = lugaresGuardados.find((x) => claveLugar(x.nombre) === claveLugar(nombre));
+    if (!l) { setAvisoLugar(""); return; }
+    setRncG(l.rnc); setTelG(l.tel); setDireccionG(l.dir);
+    setAvisoLugar(l.rnc || l.tel || l.dir ? "Datos del lugar cargados de un gasto anterior. Escribe el tipo de comprobante de este gasto." : "");
+  }
   const TIPOS_COMP_GASTO = ["Factura de crédito fiscal (B01 / E31)", "Factura de consumo (B02 / E32)", "Comprobante de proveedor informal (B11 / E41)", "Comprobante de gastos menores (B13 / E43)", "Régimen especial (B14 / E44)", "Comprobante gubernamental (B15 / E45)", "Sin comprobante (solo recibo o ticket)"];
   const [leyendoFoto, setLeyendoFoto] = useState(false);
   const [avisoFoto, setAvisoFoto] = useState("");
@@ -5066,7 +5089,7 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
     setFecha(new Date().toISOString().slice(0, 10));
     setMetodo("Transferencia");
     setNota("");
-    setDireccionG(""); setRncG(""); setTipoCompG("");
+    setDireccionG(""); setRncG(""); setTipoCompG(""); setTelG(""); setAvisoLugar("");
     setAvisoFoto("");
     setOpen(true);
   }
@@ -5080,7 +5103,7 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
     setFecha(g.fecha);
     setMetodo(g.metodo);
     setNota(g.nota || "");
-    setDireccionG(g.direccion || ""); setRncG(g.rnc || ""); setTipoCompG(g.tipoComprobante || "");
+    setDireccionG(g.direccion || ""); setRncG(g.rnc || ""); setTipoCompG(g.tipoComprobante || ""); setTelG(g.telefono || ""); setAvisoLugar("");
     setAvisoFoto("");
     setOpen(true);
   }
@@ -5116,14 +5139,14 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
     if (editingId) {
       setGastos(gastos.map((g) => (g.id === editingId ? {
         ...g, concepto: concepto.trim(), categoria, tipoGasto, monto: Number(monto), fecha, metodo, nota: nota.trim(),
-        direccion: direccionG.trim(), rnc: rncG.trim(), tipoComprobante: tipoCompG,
+        direccion: direccionG.trim(), rnc: rncG.trim(), telefono: telG.trim(), tipoComprobante: tipoCompG,
       } : g)));
       sincronizarMovimiento(editingId, metodo, Number(monto), descripcion);
     } else {
       const nuevo = {
         id: uid(), concepto: concepto.trim(), categoria, tipoGasto, monto: Number(monto), fecha,
         creadoEn: new Date().toISOString(), metodo, nota: nota.trim(),
-        direccion: direccionG.trim(), rnc: rncG.trim(), tipoComprobante: tipoCompG,
+        direccion: direccionG.trim(), rnc: rncG.trim(), telefono: telG.trim(), tipoComprobante: tipoCompG,
       };
       setGastos([...gastos, nuevo]);
       sincronizarMovimiento(nuevo.id, metodo, Number(monto), descripcion);
@@ -5254,7 +5277,9 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
             {avisoFoto && <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 10, textAlign: "center" }}>{avisoFoto}</div>}
               </div></div>
               <div className="hw-sec"><div className="hw-sec-title"><Wallet size={14} /> Detalle del gasto</div><div className="hw-sec-body">
-            <FieldRow label="Lugar donde se hizo el consumo *"><input className="hw-input" value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Ej: Ferretería, supermercado, estación de combustible" /></FieldRow>
+            <FieldRow label="Lugar donde se hizo el consumo *"><input className="hw-input" list="lista-lugares" value={concepto} onChange={(e) => { setConcepto(e.target.value); elegirLugar(e.target.value); }} placeholder="Ej: Ferretería, supermercado, estación de combustible" />
+              <datalist id="lista-lugares">{lugaresGuardados.map((x) => <option key={x.nombre} value={x.nombre} />)}</datalist></FieldRow>
+            {avisoLugar && <div style={{ fontSize: 12, color: "#9A5B00", background: "#FFF4DC", border: "1px solid #F0D79A", borderRadius: 8, padding: "7px 10px", margin: "-4px 0 10px" }}>{avisoLugar}</div>}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               <FieldRow label="Categoría">
                 <select className="hw-input" value={categoria} onChange={(e) => { setCategoria(e.target.value); setTipoGasto(esGastoPersonal({ categoria: e.target.value }) ? "personal" : "empresa"); }}>
@@ -5271,13 +5296,14 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
             </FieldRow>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
               <FieldRow label="RNC del lugar"><input className="hw-input" value={rncG} onChange={(e) => setRncG(e.target.value)} placeholder="Ej: 1-31-12345-6" /></FieldRow>
-              <FieldRow label="Tipo de comprobante">
-                <select className="hw-select" value={tipoCompG} onChange={(e) => setTipoCompG(e.target.value)}>
-                  <option value="">— Elegir —</option>
-                  {TIPOS_COMP_GASTO.map((t) => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </FieldRow>
+              <FieldRow label="Teléfono del lugar"><input className="hw-input" value={telG} onChange={(e) => setTelG(e.target.value)} placeholder="Ej: 809-000-0000" /></FieldRow>
             </div>
+            <FieldRow label="Tipo de comprobante">
+              <select className="hw-select" value={tipoCompG} onChange={(e) => setTipoCompG(e.target.value)}>
+                <option value="">— Elegir —</option>
+                {TIPOS_COMP_GASTO.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </FieldRow>
             <FieldRow label="Dirección del lugar"><input className="hw-input" value={direccionG} onChange={(e) => setDireccionG(e.target.value)} placeholder="Calle, sector, ciudad" /></FieldRow>
               </div></div>
               <div className="hw-sec"><div className="hw-sec-title"><Coins size={14} /> Monto y pago</div><div className="hw-sec-body">
