@@ -4989,7 +4989,8 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
       const prev = mapa.get(k) || {};
       mapa.set(k, { nombre, rnc: g.rnc || prev.rnc || "", tel: g.telefono || prev.tel || "", dir: g.direccion || prev.dir || "" });
     });
-    return [...mapa.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    // Solo cuentan como "lugares registrados" los que tienen RNC, teléfono o dirección guardados
+    return [...mapa.values()].filter((l) => l.rnc || l.tel || l.dir).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   }, [gastos]);
   function elegirLugar(nombre) {
     if (editingId) return;
