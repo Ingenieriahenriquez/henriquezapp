@@ -5006,6 +5006,9 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
   const [direccionG, setDireccionG] = useState("");
   const [rncG, setRncG] = useState("");
   const [tipoCompG, setTipoCompG] = useState("");
+  const [ncfG, setNcfG] = useState("");
+  const [vencNcfG, setVencNcfG] = useState("");
+  const hayComprobante = !!tipoCompG && !tipoCompG.startsWith("Sin comprobante");
   const [telG, setTelG] = useState("");
   const [avisoLugar, setAvisoLugar] = useState("");
 
@@ -5030,7 +5033,7 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
     setRncG(l.rnc); setTelG(l.tel); setDireccionG(l.dir);
     setAvisoLugar(l.rnc || l.tel || l.dir ? "Datos del lugar cargados de un gasto anterior. Escribe el tipo de comprobante de este gasto." : "");
   }
-  const TIPOS_COMP_GASTO = ["Factura de crédito fiscal (B01 / E31)", "Factura de consumo (B02 / E32)", "Comprobante de proveedor informal (B11 / E41)", "Comprobante de gastos menores (B13 / E43)", "Régimen especial (B14 / E44)", "Comprobante gubernamental (B15 / E45)", "Sin comprobante (solo recibo o ticket)"];
+  const TIPOS_COMP_GASTO = ["Factura de crédito fiscal electrónica (e-CF E31)", "Factura de crédito fiscal (B01 / E31)", "Factura de consumo (B02 / E32)", "Comprobante de proveedor informal (B11 / E41)", "Comprobante de gastos menores (B13 / E43)", "Régimen especial (B14 / E44)", "Comprobante gubernamental (B15 / E45)", "Sin comprobante (solo recibo o ticket)"];
   const [leyendoFoto, setLeyendoFoto] = useState(false);
   const [avisoFoto, setAvisoFoto] = useState("");
   const [filtroCorte, setFiltroCorte] = useState("todos");
@@ -5121,7 +5124,7 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
     setFecha(new Date().toISOString().slice(0, 10));
     setMetodo("Transferencia");
     setNota("");
-    setDireccionG(""); setRncG(""); setTipoCompG(""); setTelG(""); setAvisoLugar("");
+    setDireccionG(""); setRncG(""); setTipoCompG(""); setNcfG(""); setVencNcfG(""); setTelG(""); setAvisoLugar("");
     setAvisoFoto("");
     setOpen(true);
   }
@@ -5135,7 +5138,7 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
     setFecha(g.fecha);
     setMetodo(g.metodo);
     setNota(g.nota || "");
-    setDireccionG(g.direccion || ""); setRncG(g.rnc || ""); setTipoCompG(g.tipoComprobante || ""); setTelG(g.telefono || ""); setAvisoLugar("");
+    setDireccionG(g.direccion || ""); setRncG(g.rnc || ""); setTipoCompG(g.tipoComprobante || ""); setNcfG(g.ncf || ""); setVencNcfG(g.fechaVencComprobante || ""); setTelG(g.telefono || ""); setAvisoLugar("");
     setAvisoFoto("");
     setOpen(true);
   }
@@ -5146,19 +5149,26 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
   function sincronizarMovimiento(gastoId, metodoFinal, montoFinal, descripcionFinal) {
     if (!setMovimientosBancarios) return;
     const movExistente = movimientosBancarios.find((m) => m.gastoId === gastoId);
-    const corresponde = metodoFinal === "Transferencia";
+    const conCredito = metodoFinal === "Tarjeta de crédito";
+    const corresponde = metodoFinal === "Transferencia" || metodoFinal === "Tarjeta de débito" || conCredito;
+    // Tarjeta de crédito: es un "Cargo" a la tarjeta del negocio (sube lo que se debe). Los demás rebajan la cuenta predeterminada.
+    const tipoMov = conCredito ? "Cargo" : metodoFinal === "Tarjeta de débito" ? "Pago de gasto (tarjeta de débito)" : "Pago de gasto (transferencia)";
+    const cuentaDestino = conCredito
+      ? (cuentasBancarias.find((c) => c.esPredeterminada && esCuentaCredito(c)) || cuentasBancarias.find((c) => esCuentaCredito(c)))
+      : (cuentasBancarias.find((c) => c.esPredeterminada) || cuentasBancarias.find((c) => !esCuentaCredito(c)));
     if (corresponde && !movExistente) {
-      const cuentaPred = cuentasBancarias.find((c) => c.esPredeterminada) || cuentasBancarias.find((c) => !esCuentaCredito(c));
-      if (cuentaPred) {
+      if (cuentaDestino) {
         setMovimientosBancarios([...movimientosBancarios, {
-          id: uid(), cuentaId: cuentaPred.id, tipo: "Pago de gasto (transferencia)", monto: Number(montoFinal),
+          id: uid(), cuentaId: cuentaDestino.id, tipo: tipoMov, monto: Number(montoFinal),
           descripcion: descripcionFinal, fechaHora: new Date().toISOString(), gastoId,
         }]);
+      } else if (conCredito) {
+        alert("El gasto se guardó, pero no se pudo cargar a una tarjeta porque todavía no tienes ninguna cuenta de tipo Crédito. Ve a la opción \"Bancos\" y crea la tarjeta de crédito del negocio.");
       } else {
         alert("El gasto se guardó, pero no se pudo debitar en Bancos porque todavía no tienes ninguna cuenta bancaria creada. Ve a la opción \"Bancos\" y crea una cuenta.");
       }
-    } else if (corresponde && movExistente && (Number(movExistente.monto) !== Number(montoFinal) || movExistente.descripcion !== descripcionFinal)) {
-      setMovimientosBancarios(movimientosBancarios.map((m) => (m.id === movExistente.id ? { ...m, monto: Number(montoFinal), descripcion: descripcionFinal } : m)));
+    } else if (corresponde && movExistente && (Number(movExistente.monto) !== Number(montoFinal) || movExistente.descripcion !== descripcionFinal || movExistente.tipo !== tipoMov)) {
+      setMovimientosBancarios(movimientosBancarios.map((m) => (m.id === movExistente.id ? { ...m, monto: Number(montoFinal), descripcion: descripcionFinal, tipo: tipoMov, cuentaId: cuentaDestino ? cuentaDestino.id : m.cuentaId } : m)));
     } else if (!corresponde && movExistente) {
       setMovimientosBancarios(movimientosBancarios.filter((m) => m.id !== movExistente.id));
     }
@@ -5167,18 +5177,19 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
   function guardar() {
     if (!concepto.trim()) { alert("Escribe en qué se pagó este gasto."); return; }
     if (!monto || Number(monto) <= 0) { alert("Escribe un monto válido."); return; }
+    if (tipoCompG.includes("electrónica") && ncfG.trim() && !/^E\d{12}$/.test(ncfG.trim())) { alert("El e-NCF debe tener 13 caracteres: la letra E y 12 números (por ejemplo E310000000001)."); return; }
     const descripcion = `Gasto: ${concepto.trim()}`;
     if (editingId) {
       setGastos(gastos.map((g) => (g.id === editingId ? {
         ...g, concepto: concepto.trim(), categoria, tipoGasto, monto: Number(monto), fecha, metodo, nota: nota.trim(),
-        direccion: direccionG.trim(), rnc: rncG.trim(), telefono: telG.trim(), tipoComprobante: tipoCompG,
+        direccion: direccionG.trim(), rnc: rncG.trim(), telefono: telG.trim(), tipoComprobante: tipoCompG, ncf: hayComprobante ? ncfG.trim() : "", fechaVencComprobante: hayComprobante && vencNcfG ? vencNcfG : null,
       } : g)));
       sincronizarMovimiento(editingId, metodo, Number(monto), descripcion);
     } else {
       const nuevo = {
         id: uid(), concepto: concepto.trim(), categoria, tipoGasto, monto: Number(monto), fecha,
         creadoEn: new Date().toISOString(), metodo, nota: nota.trim(),
-        direccion: direccionG.trim(), rnc: rncG.trim(), telefono: telG.trim(), tipoComprobante: tipoCompG,
+        direccion: direccionG.trim(), rnc: rncG.trim(), telefono: telG.trim(), tipoComprobante: tipoCompG, ncf: hayComprobante ? ncfG.trim() : "", fechaVencComprobante: hayComprobante && vencNcfG ? vencNcfG : null,
       };
       setGastos([...gastos, nuevo]);
       sincronizarMovimiento(nuevo.id, metodo, Number(monto), descripcion);
@@ -5278,12 +5289,13 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
                     <div style={{ fontSize: 11, color: "var(--muted)", lineHeight: 1.4, marginTop: 2 }}>
                       {g.rnc && <div>RNC: {g.rnc}</div>}
                       {g.tipoComprobante && <div>{g.tipoComprobante}</div>}
+                      {g.ncf && <div>{g.tipoComprobante && g.tipoComprobante.includes("electrónica") ? "e-NCF" : "NCF"}: <span className="hw-mono">{g.ncf}</span>{g.fechaVencComprobante ? " · vence " + fmtFecha(g.fechaVencComprobante) : ""}</div>}
                       {g.direccion && <div>{g.direccion}</div>}
                     </div>
                   )}
                 </td>
                 <td>{g.categoria}{esGastoPersonal(g) && <span className="hw-badge" style={{ marginLeft: 6, background: "#EFE6FA", color: "#6B3FA0" }}>Personal</span>}</td>
-                <td>{g.metodo}{g.metodo === "Transferencia" && <span className="hw-badge blue" style={{ marginLeft: 6 }}>Auto</span>}</td>
+                <td>{g.metodo}{(g.metodo === "Transferencia" || g.metodo === "Tarjeta de débito" || g.metodo === "Tarjeta de crédito") && <span className="hw-badge blue" style={{ marginLeft: 6 }}>Auto</span>}</td>
                 <td>{money(g.monto)}</td>
                 <td style={{ display: "flex", gap: 6 }}>
                   <button className="hw-btn ghost small" onClick={() => abrirEdicion(g)}><Edit2 size={13} /></button>
@@ -5341,6 +5353,12 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
                 {TIPOS_COMP_GASTO.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </FieldRow>
+            {hayComprobante && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <FieldRow label={tipoCompG.includes("electrónica") ? "e-NCF" : "NCF"}><input className="hw-input hw-mono" value={ncfG} maxLength={13} placeholder={tipoCompG.includes("electrónica") ? "E310000000001" : "B0100000001"} onChange={(e) => setNcfG(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} /></FieldRow>
+                <FieldRow label="Vencimiento del comprobante"><input className="hw-input" type="date" value={vencNcfG} onChange={(e) => setVencNcfG(e.target.value)} /></FieldRow>
+              </div>
+            )}
             <FieldRow label="Dirección del lugar"><input className="hw-input" value={direccionG} onChange={(e) => setDireccionG(e.target.value)} placeholder="Calle, sector, ciudad" /></FieldRow>
               </div></div>
               <div className="hw-sec"><div className="hw-sec-title"><Coins size={14} /> Monto y pago</div><div className="hw-sec-body">
@@ -5350,10 +5368,18 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
                 <select className="hw-input" value={metodo} onChange={(e) => setMetodo(e.target.value)}>
                   <option>Transferencia</option>
                   <option>Efectivo</option>
+                  <option>Cheque</option>
+                  <option>Tarjeta de crédito</option>
+                  <option>Tarjeta de débito</option>
                 </select>
               </FieldRow>
             </div>
-            {metodo === "Transferencia" && (
+            {metodo === "Tarjeta de crédito" && (
+              <div style={{ fontSize: 12.5, color: "var(--muted)", margin: "2px 0 8px" }}>
+                Este monto se cargará automáticamente a la tarjeta de crédito del negocio (sube lo que debes) al guardar.
+              </div>
+            )}
+            {(metodo === "Transferencia" || metodo === "Tarjeta de débito") && (
               <div style={{ fontSize: 12.5, color: "var(--muted)", margin: "2px 0 8px" }}>
                 Este monto se debitará automáticamente de tu cuenta bancaria predeterminada al guardar.
               </div>
