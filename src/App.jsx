@@ -340,9 +340,13 @@ function rangoRapido(tipo) {
   if (tipo === "mesPasado") return [fechaLocalISO(new Date(y, m - 1, 1)), fechaLocalISO(new Date(y, m, 0))];
   return [fechaLocalISO(new Date(Date.now() - 30 * 86400000)), fechaLocalISO(h)];
 }
+// Cada período tiene su propio color: azul = semana, verde = quincena, naranja = mes, gris = últimos 30 días.
+// El período actual va en el tono vivo y el anterior en un tono distinto de la misma familia.
 const RANGOS_REPORTE = [
-  ["semana", "Esta semana"], ["semanaPasada", "Semana pasada"], ["quincena", "Esta quincena"],
-  ["quincenaAnterior", "Quincena anterior"], ["mes", "Este mes"], ["mesPasado", "Mes pasado"], ["30dias", "Últimos 30 días"],
+  ["semana", "Esta semana", "#1E88E5"], ["semanaPasada", "Semana pasada", "#5E6AD2"],
+  ["quincena", "Esta quincena", "#2E9E5B"], ["quincenaAnterior", "Quincena anterior", "#0E8A7D"],
+  ["mes", "Este mes", "#F08A24"], ["mesPasado", "Mes pasado", "#C4622D"],
+  ["30dias", "Últimos 30 días", "#546E7A"],
 ];
 
 function generarReporteGananciaPDF(r, negocio) {
@@ -479,15 +483,21 @@ function Reportes({ facturas, abonosPagos, productos = [], compras = [], gastos 
 
   return (
     <div>
-      <div className="hw-header">
-        <div><div className="hw-title">Reportes</div><div className="hw-sub">Resumen de ventas, clientes y cobros pendientes</div></div>
-      </div>
-
       <div className="hw-panel" style={{ padding: 16, marginBottom: 16 }}>
+        <div style={{ marginBottom: 14, paddingBottom: 12, borderBottom: "1px solid var(--line)" }}>
+          <div className="hw-title">Reportes</div>
+          <div className="hw-sub">Resumen de ventas, clientes y cobros pendientes</div>
+        </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-          {RANGOS_REPORTE.map(([k, t]) => (
-            <button key={k} className={"hw-btn small " + (rangoActivo === k ? "" : "ghost")} onClick={() => elegirRango(k)}>{t}</button>
-          ))}
+          {RANGOS_REPORTE.map(([k, t, color]) => {
+            const activo = rangoActivo === k;
+            return (
+              <button key={k} className="hw-btn small" onClick={() => elegirRango(k)}
+                style={{ background: color, color: "#fff", border: "2px solid " + (activo ? "#0B1220" : color), boxShadow: activo ? "0 0 0 3px " + color + "44" : "none", fontWeight: activo ? 800 : 600 }}>
+                {activo ? <Check size={13} /> : null} {t}
+              </button>
+            );
+          })}
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
           <FieldRow label="Desde"><input className="hw-input" type="date" value={desde} onChange={(e) => { setDesde(e.target.value); setRangoActivo("personalizado"); }} /></FieldRow>
@@ -3341,7 +3351,6 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
     <div>
       <div className="hw-header">
         <div><div className="hw-title">Facturación</div><div className="hw-sub">{facturas.length} facturas registradas · Factura de Consumo (NCF B02)</div></div>
-        <button className="hw-btn" onClick={abrirNueva}><Plus size={15} /> Nueva factura</button>
       </div>
 
       <div className="hw-grid" style={{ marginBottom: 16 }}>
@@ -3350,6 +3359,13 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
           <div className="hw-kpi-label">Facturado en el corte actual</div>
           <div className="hw-kpi-value">{money(totalCorteActualFact)}</div>
           <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>{periodoActualFact?.label}</div>
+        </div>
+        <div className="hw-card" role="button" tabIndex={0} onClick={abrirNueva} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirNueva(); } }}
+          style={{ cursor: "pointer", background: "linear-gradient(135deg, var(--accent), var(--accent2))", border: "none", color: "#fff" }}>
+          <div className="hw-kpi-top"><div className="hw-kpi-icon" style={{ background: "rgba(255,255,255,0.22)" }}><Plus size={19} color="#fff" /></div></div>
+          <div className="hw-kpi-label" style={{ color: "rgba(255,255,255,0.9)" }}>Registrar</div>
+          <div className="hw-kpi-value" style={{ color: "#fff" }}>Nueva factura</div>
+          <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.85)", marginTop: 2 }}>Próximo NCF {nextNcf(facturas)}</div>
         </div>
       </div>
 
@@ -4803,7 +4819,6 @@ function Compras({ compras, setCompras, productos, setProductos }) {
     <div>
       <div className="hw-header">
         <div><div className="hw-title">Compras a suplidores</div><div className="hw-sub">Registra lo que compras para calcular tu costo real y ganancia</div></div>
-        <button className="hw-btn" onClick={abrirNueva}><Plus size={15} /> Nueva compra</button>
       </div>
 
       <div className="hw-grid" style={{ marginBottom: 16 }}>
@@ -4816,6 +4831,12 @@ function Compras({ compras, setCompras, productos, setProductos }) {
           <div className="hw-kpi-top"><div className="hw-kpi-icon" style={{ background: "var(--red-soft)" }}><Wallet size={17} color="var(--red)" /></div></div>
           <div className="hw-kpi-label">Total comprado (histórico)</div>
           <div className="hw-kpi-value">{money(totalGeneral)}</div>
+        </div>
+        <div className="hw-card" role="button" tabIndex={0} onClick={abrirNueva} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirNueva(); } }}
+          style={{ cursor: "pointer", background: "linear-gradient(135deg, var(--accent), var(--accent2))", border: "none", color: "#fff" }}>
+          <div className="hw-kpi-top"><div className="hw-kpi-icon" style={{ background: "rgba(255,255,255,0.22)" }}><Plus size={19} color="#fff" /></div></div>
+          <div className="hw-kpi-label" style={{ color: "rgba(255,255,255,0.9)" }}>Registrar</div>
+          <div className="hw-kpi-value" style={{ color: "#fff" }}>Nueva compra</div>
         </div>
       </div>
 
