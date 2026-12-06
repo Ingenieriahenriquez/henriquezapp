@@ -5690,6 +5690,227 @@ function FilaResumen({ etiqueta, valor, negativo, fuerte, sangria }) {
     </div>
   );
 }
+
+// ---------- EXPEDIENTE DEL EMPLEADO: fecha de ingreso, exámenes médicos y contrato de trabajo ----------
+function cargarMammoth() {
+  return new Promise((resolve, reject) => {
+    if (window.mammoth) { resolve(window.mammoth); return; }
+    const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/mammoth@1.13.1/mammoth.browser.min.js";
+    sc.onload = () => resolve(window.mammoth);
+    sc.onerror = () => reject(new Error("No se pudo cargar el lector de Word. Revisa tu internet."));
+    document.head.appendChild(sc);
+  });
+}
+function leerArchivoDataUrl(archivo) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onerror = () => reject(new Error("No se pudo leer el archivo."));
+    r.onload = () => resolve(r.result);
+    r.readAsDataURL(archivo);
+  });
+}
+function descargarDataUrl(dataUrl, nombre) {
+  const a = document.createElement("a");
+  a.href = dataUrl; a.download = nombre || "archivo"; document.body.appendChild(a); a.click(); a.remove();
+}
+function antiguedadTexto(fechaISO) {
+  if (!fechaISO) return "";
+  const ini = new Date(fechaISO + "T12:00:00"), hoyD = new Date();
+  let meses = (hoyD.getFullYear() - ini.getFullYear()) * 12 + (hoyD.getMonth() - ini.getMonth());
+  if (hoyD.getDate() < ini.getDate()) meses -= 1;
+  if (meses < 0) return "";
+  const a = Math.floor(meses / 12), m = meses % 12;
+  const partes = [];
+  if (a) partes.push(a + (a === 1 ? " año" : " años"));
+  if (m) partes.push(m + (m === 1 ? " mes" : " meses"));
+  return partes.length ? partes.join(" y ") : "menos de un mes";
+}
+const RESULTADOS_EXAMEN = ["Apto", "Apto con restricciones", "No apto", "Pendiente"];
+const TIPOS_EXAMEN = ["Examen médico de ingreso", "Examen médico periódico", "Análisis de laboratorio", "Examen físico", "Prueba de drogas", "Otro"];
+
+function ExpedienteEmpleado({ emp, setEmpleados, onClose }) {
+  const hoyISO = new Date().toISOString().slice(0, 10);
+  const [ingreso, setIngreso] = useState(emp.fechaIngreso || "");
+  const [examenes, setExamenes] = useState([]);
+  const [contrato, setContrato] = useState({ texto: "", archivo: "", archivoNombre: "" });
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState("");
+  const [fx, setFx] = useState(null);
+  const [guardandoC, setGuardandoC] = useState(false);
+  const [msgC, setMsgC] = useState("");
+
+  async function cargar() {
+    setCargando(true);
+    const [a, b] = await Promise.all([
+      supabase.from("examenes_medicos").select("*").eq("empleado_id", emp.id).order("fecha", { ascending: false }),
+      supabase.from("contratos_empleados").select("*").eq("empleado_id", emp.id).maybeSingle(),
+    ]);
+    setCargando(false);
+    if (a.error || b.error) { setErrorCarga("No se pudo leer el expediente. ¿Ya ejecutaste el SQL crear-expediente-empleado.sql en Supabase? (" + (a.error || b.error).message + ")"); return; }
+    setErrorCarga("");
+    setExamenes(a.data || []);
+    if (b.data) setContrato({ texto: b.data.texto || "", archivo: b.data.archivo || "", archivoNombre: b.data.archivo_nombre || "" });
+  }
+  useEffect(() => { cargar(); }, []); // eslint-disable-line
+
+  function guardarIngreso() {
+    if (!ingreso) { alert("Elige la fecha de ingreso."); return; }
+    setEmpleados((prev) => prev.map((e) => (e.id === emp.id ? { ...e, fechaIngreso: ingreso } : e)));
+    alert("Fecha de ingreso guardada.");
+  }
+
+  function nuevoExamen() { setFx({ id: null, fecha: hoyISO, tipo: TIPOS_EXAMEN[0], centro: "", resultado: "Apto", proxima: "", nota: "", archivo: "", archivoNombre: "" }); }
+  function editarExamen(x) { setFx({ id: x.id, fecha: x.fecha || hoyISO, tipo: x.tipo || "", centro: x.centro || "", resultado: x.resultado || "Pendiente", proxima: x.proxima_fecha || "", nota: x.nota || "", archivo: x.archivo || "", archivoNombre: x.archivo_nombre || "" }); }
+  async function subirArchivoExamen(ev) {
+    const f = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if (!f) return;
+    try {
+      if (f.type.startsWith("image/")) { setFx((p) => ({ ...p, archivo: "", archivoNombre: "" })); const d = await comprimirImagen(f); setFx((p) => ({ ...p, archivo: d, archivoNombre: f.name })); }
+      else {
+        if (f.size > 3 * 1024 * 1024) { alert("El archivo pesa más de 3 MB. Sube una foto del resultado o un PDF más liviano."); return; }
+        const d = await leerArchivoDataUrl(f); setFx((p) => ({ ...p, archivo: d, archivoNombre: f.name }));
+      }
+    } catch (err) { alert(err.message || "No se pudo cargar el archivo."); }
+  }
+  async function guardarExamen() {
+    if (!fx.fecha) { alert("Escribe la fecha del examen."); return; }
+    const fila = { id: fx.id || uid(), empleado_id: emp.id, fecha: fx.fecha, tipo: fx.tipo.trim(), centro: fx.centro.trim(), resultado: fx.resultado, proxima_fecha: fx.proxima || null, nota: fx.nota.trim(), archivo: fx.archivo || "", archivo_nombre: fx.archivoNombre || "" };
+    const { error } = await supabase.from("examenes_medicos").upsert(fila);
+    if (error) { alert("No se pudo guardar el examen: " + error.message); return; }
+    setFx(null); cargar();
+  }
+  async function eliminarExamen(x) {
+    if (!window.confirm("¿Eliminar este examen médico?")) return;
+    const { error } = await supabase.from("examenes_medicos").delete().eq("id", x.id);
+    if (error) { alert("No se pudo eliminar: " + error.message); return; }
+    cargar();
+  }
+
+  async function subirContrato(ev) {
+    const f = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if (!f) return;
+    if (f.size > 4 * 1024 * 1024) { alert("El archivo pesa más de 4 MB. Usa uno más liviano."); return; }
+    try {
+      const data = await leerArchivoDataUrl(f);
+      let texto = contrato.texto;
+      if (/\.docx$/i.test(f.name)) {
+        const m = await cargarMammoth();
+        const res = await m.extractRawText({ arrayBuffer: await f.arrayBuffer() });
+        const nuevo = (res.value || "").trim();
+        if (nuevo) {
+          if (!contrato.texto.trim() || window.confirm("Ya hay un texto escrito. ¿Reemplazarlo con el texto de este archivo de Word?")) texto = nuevo;
+        }
+      } else if (/\.doc$/i.test(f.name)) {
+        alert("Este archivo es de Word antiguo (.doc): se archiva, pero no se puede leer el texto. Guárdalo como .docx en Word para poder editarlo aquí.");
+      }
+      setContrato({ texto, archivo: data, archivoNombre: f.name });
+      setMsgC("Archivo cargado. Presiona Guardar contrato para archivarlo.");
+    } catch (err) { alert(err.message || "No se pudo cargar el archivo."); }
+  }
+  async function guardarContrato() {
+    setGuardandoC(true);
+    const { error } = await supabase.from("contratos_empleados").upsert({ empleado_id: emp.id, texto: contrato.texto, archivo: contrato.archivo || "", archivo_nombre: contrato.archivoNombre || "", actualizado: new Date().toISOString() });
+    setGuardandoC(false);
+    if (error) { alert("No se pudo guardar el contrato: " + error.message); return; }
+    setMsgC("Contrato guardado.");
+  }
+  function imprimirContrato() {
+    const esc = (t) => String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const w = window.open("", "_blank");
+    if (!w) { alert("El navegador bloqueó la ventana. Permite las ventanas emergentes e inténtalo de nuevo."); return; }
+    w.document.write("<html><head><title>Contrato - " + esc(emp.nombre) + "</title><style>body{font-family:Arial,sans-serif;padding:40px 56px;line-height:1.55;font-size:13.5px;white-space:pre-wrap;color:#111}</style></head><body>" + esc(contrato.texto) + "</body></html>");
+    w.document.close(); w.focus(); w.print();
+  }
+
+  const caja = { border: "1px solid var(--line, #E4E7EC)", borderRadius: 12, padding: 14, marginBottom: 14, background: "#fff" };
+  const titulo = { fontWeight: 700, fontSize: 14.5, marginBottom: 10 };
+  const colorRes = (r) => (r === "Apto" ? "#1B7846" : r === "No apto" ? "#C0392B" : r === "Pendiente" ? "#9A5B00" : "#6B3FA0");
+
+  return (
+    <div className="hw-modal-overlay" onClick={onClose}>
+      <div className="hw-modal pro" style={{ width: "min(980px, 96vw)", maxHeight: "94vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+        <div className="hw-modal-head"><div className="hw-modal-title">Expediente · {emp.nombre}</div><button className="hw-close" onClick={onClose}><X size={18} /></button></div>
+        <div className="hw-pro-body">
+          {errorCarga && <div style={{ ...caja, borderColor: "#E0A526", background: "#FFF7E0", fontSize: 13 }}>{errorCarga}</div>}
+
+          <div style={caja}>
+            <div style={titulo}>Fecha de ingreso</div>
+            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+              <input className="hw-input" type="date" style={{ width: "auto" }} value={ingreso} onChange={(e) => setIngreso(e.target.value)} />
+              <button className="hw-btn small" onClick={guardarIngreso}>Guardar fecha</button>
+              {ingreso && <span style={{ fontSize: 13, color: "var(--muted)" }}>Ingresó el {fmtFecha(ingreso)}{antiguedadTexto(ingreso) ? " · lleva " + antiguedadTexto(ingreso) : ""}</span>}
+            </div>
+          </div>
+
+          <div style={caja}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <div style={{ ...titulo, marginBottom: 0 }}>Exámenes médicos</div>
+              <button className="hw-btn small" onClick={nuevoExamen}><Plus size={13} /> Agregar examen</button>
+            </div>
+            {cargando && <div style={{ color: "var(--muted)", fontSize: 13 }}>Cargando...</div>}
+            {!cargando && examenes.length === 0 && !errorCarga && <div style={{ color: "var(--muted)", fontSize: 13 }}>Todavía no hay exámenes registrados.</div>}
+            {examenes.map((x) => (
+              <div key={x.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", padding: "9px 0", borderTop: "1px solid var(--line, #E4E7EC)", fontSize: 13.5 }}>
+                <div>
+                  <div><b>{fmtFecha(x.fecha)}</b> · {x.tipo || "Examen"} {x.centro ? "· " + x.centro : ""}</div>
+                  <div style={{ marginTop: 3 }}>
+                    <span style={{ fontWeight: 700, color: colorRes(x.resultado) }}>{x.resultado}</span>
+                    {x.proxima_fecha && <span style={{ color: x.proxima_fecha < hoyISO ? "#C0392B" : "var(--muted)" }}> · próximo examen: {fmtFecha(x.proxima_fecha)}{x.proxima_fecha < hoyISO ? " (vencido)" : ""}</span>}
+                  </div>
+                  {x.nota && <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>{x.nota}</div>}
+                </div>
+                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  {x.archivo && <button className="hw-btn ghost small" onClick={() => descargarDataUrl(x.archivo, x.archivo_nombre)}><Download size={13} /> Resultado</button>}
+                  <button className="hw-btn ghost small" onClick={() => editarExamen(x)}><Edit2 size={13} /></button>
+                  <button className="hw-btn ghost small" onClick={() => eliminarExamen(x)}><X size={13} /></button>
+                </div>
+              </div>
+            ))}
+            {fx && (
+              <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: "#F5F7FA", border: "1px solid var(--line, #E4E7EC)" }}>
+                <div style={{ fontWeight: 700, marginBottom: 8 }}>{fx.id ? "Editar examen" : "Nuevo examen"}</div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10 }}>
+                  <FieldRow label="Fecha del examen *"><input className="hw-input" type="date" value={fx.fecha} onChange={(e) => setFx({ ...fx, fecha: e.target.value })} /></FieldRow>
+                  <FieldRow label="Tipo de examen"><input className="hw-input" list="tipos-examen" value={fx.tipo} onChange={(e) => setFx({ ...fx, tipo: e.target.value })} /><datalist id="tipos-examen">{TIPOS_EXAMEN.map((t) => <option key={t} value={t} />)}</datalist></FieldRow>
+                  <FieldRow label="Clínica o laboratorio"><input className="hw-input" value={fx.centro} onChange={(e) => setFx({ ...fx, centro: e.target.value })} /></FieldRow>
+                  <FieldRow label="Resultado"><select className="hw-input" value={fx.resultado} onChange={(e) => setFx({ ...fx, resultado: e.target.value })}>{RESULTADOS_EXAMEN.map((r) => <option key={r}>{r}</option>)}</select></FieldRow>
+                  <FieldRow label="Fecha del próximo examen"><input className="hw-input" type="date" value={fx.proxima} onChange={(e) => setFx({ ...fx, proxima: e.target.value })} /></FieldRow>
+                </div>
+                <FieldRow label="Nota (opcional)"><input className="hw-input" value={fx.nota} onChange={(e) => setFx({ ...fx, nota: e.target.value })} /></FieldRow>
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "4px 0 10px" }}>
+                  <label className="hw-btn ghost small" style={{ cursor: "pointer" }}><Camera size={13} /> {fx.archivo ? "Cambiar resultado" : "Adjuntar resultado (foto o PDF)"}<input type="file" accept="image/*,application/pdf" style={{ display: "none" }} onChange={subirArchivoExamen} /></label>
+                  {fx.archivo && <span style={{ fontSize: 12.5 }}>{fx.archivoNombre || "archivo"} <button className="hw-btn ghost small" onClick={() => setFx({ ...fx, archivo: "", archivoNombre: "" })}>Quitar</button></span>}
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button className="hw-btn small" onClick={guardarExamen}>Guardar examen</button>
+                  <button className="hw-btn ghost small" onClick={() => setFx(null)}>Cancelar</button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div style={caja}>
+            <div style={titulo}>Contrato de trabajo</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
+              <label className="hw-btn small" style={{ cursor: "pointer" }}><FileText size={13} /> Cargar desde Word (.docx)<input type="file" accept=".docx,.doc,.pdf" style={{ display: "none" }} onChange={subirContrato} /></label>
+              {contrato.archivo && <button className="hw-btn ghost small" onClick={() => descargarDataUrl(contrato.archivo, contrato.archivoNombre)}><Download size={13} /> Descargar archivo original ({contrato.archivoNombre || "contrato"})</button>}
+              {contrato.texto.trim() && <button className="hw-btn ghost small" onClick={imprimirContrato}><Printer size={13} /> Imprimir o guardar en PDF</button>}
+            </div>
+            <textarea className="hw-input" style={{ width: "100%", minHeight: 280, fontFamily: "inherit", lineHeight: 1.5 }} data-sin-mayuscula value={contrato.texto} onChange={(e) => { setContrato({ ...contrato, texto: e.target.value }); setMsgC(""); }} placeholder="Escribe o pega aquí el contrato de trabajo, o cárgalo desde un archivo de Word." />
+            <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
+              <button className="hw-btn small" disabled={guardandoC} onClick={guardarContrato}>{guardandoC ? "Guardando..." : "Guardar contrato"}</button>
+              {msgC && <span style={{ fontSize: 13, color: "var(--muted)" }}>{msgC}</span>}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SeccionNomina({ titulo, children }) {
   return (
     <div className="hw-sec">
@@ -5727,6 +5948,12 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
   const [eHDob, setEHDob] = useState("");
   const [eLey, setELey] = useState(true);
   const [eOcultarHoras, setEOcultarHoras] = useState(false);
+  const [eFotoPerfil, setEFotoPerfil] = useState("");
+  const [eRefNombre, setERefNombre] = useState("");
+  const [eRefTel, setERefTel] = useState("");
+  const [eUrgNombre, setEUrgNombre] = useState("");
+  const [eUrgTel, setEUrgTel] = useState("");
+  const [expEmp, setExpEmp] = useState(null);
   const [eOtrosImp, setEOtrosImp] = useState("");
   const [eHoraAcordada, setEHoraAcordada] = useState("08:30");
   const [eJornada, setEJornada] = useState("8");
@@ -5844,7 +6071,14 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
       if (lado === "frente") setEFotoFrente(data); else setEFotoReverso(data);
     } catch (err) { alert(err.message || "No se pudo cargar la foto."); }
   }
+  async function subirFotoPerfil(evento) {
+    const archivo = evento.target.files && evento.target.files[0];
+    evento.target.value = "";
+    if (!archivo) return;
+    try { setEFotoPerfil(await comprimirImagen(archivo, 500, 0.8)); } catch (err) { alert(err.message || "No se pudo cargar la foto."); }
+  }
   function abrirNuevoEmpleado() {
+    setEFotoPerfil(""); setERefNombre(""); setERefTel(""); setEUrgNombre(""); setEUrgTel("");
     setEFotoFrente(""); setEFotoReverso(""); setEHoraAcordada("08:30"); setEJornada("8"); setEProporcional(true);
     setEditEmpId(null); setECodigo(siguienteCodigo()); setENombre(""); setECedula(""); setEDepto(""); setECargo(""); setETelefono("");
     setEIngreso(hoy); setEModalidad("Quincenal"); setEPagoDia(""); setEMensual(""); setEHora(""); setEHOrd(""); setEHExt(""); setEHDob("");
@@ -5852,6 +6086,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
     setOpenEmp(true);
   }
   function abrirEditarEmpleado(e) {
+    setEFotoPerfil(e.fotoPerfil || ""); setERefNombre(e.referidoNombre || ""); setERefTel(e.referidoTelefono || ""); setEUrgNombre(e.urgenciaNombre || ""); setEUrgTel(e.urgenciaTelefono || "");
     setEFotoFrente(e.fotoCedula || ""); setEFotoReverso(e.fotoCedulaReverso || ""); setEHoraAcordada(e.horaAcordada || ""); setEJornada(e.jornadaHoras ? String(e.jornadaHoras) : "8"); setEProporcional(e.pagoProporcional !== false);
     setEditEmpId(e.id); setECodigo(e.codigo || ""); setENombre(e.nombre || ""); setECedula(e.cedula || ""); setEDepto(e.departamento || "");
     setECargo(e.cargo || ""); setETelefono(e.telefono || ""); setEIngreso(e.fechaIngreso || hoy); setEModalidad(e.modalidad || e.periodicidad || "Quincenal"); setEPagoDia(e.pagoDia ? String(e.pagoDia) : "");
@@ -5879,6 +6114,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
       horasOrdinarias: eEsHora || eEsDia ? 0 : (eHOrd !== "" ? n(eHOrd) : 0), horasExtras: eEsHora || eEsDia ? 0 : n(eHExt), horasDobles: eEsHora || eEsDia ? 0 : n(eHDob),
       sueldo: eEsHora || eEsDia ? 0 : n(eMensual), aplicaLey: eLey, ocultarHorasRecibo: eOcultarHoras, otrosImpuestos: n(eOtrosImp),
       fotoCedula: eFotoFrente, fotoCedulaReverso: eFotoReverso,
+      fotoPerfil: eFotoPerfil, referidoNombre: eRefNombre.trim(), referidoTelefono: eRefTel.trim(), urgenciaNombre: eUrgNombre.trim(), urgenciaTelefono: eUrgTel.trim(),
       horaAcordada: eHoraAcordada, jornadaHoras: n(eJornada) > 0 ? n(eJornada) : 8, pagoProporcional: eProporcional,
       prestamoMonto: ePrestamo ? n(ePrestMonto) : 0, prestamoCuota: ePrestamo ? n(ePrestCuota) : 0, prestamoSaldo: saldo,
     };
@@ -6504,6 +6740,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
                   <td>{e.activo === false ? "Inactivo" : "Activo"}</td>
                   <td style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                     {e.activo !== false && <button className="hw-btn small" onClick={() => abrirNuevoPago(e)}>Pagar</button>}
+                    <button className="hw-btn ghost small" onClick={() => setExpEmp(e)}>Expediente</button>
                     {(e.fotoCedula || e.fotoCedulaReverso) && <button className="hw-btn ghost small" onClick={() => setVerCedula(e)}>Ver cédula</button>}
                     <button className="hw-btn ghost small" onClick={() => abrirEditarEmpleado(e)}><Edit2 size={13} /></button>
                     <button className="hw-btn ghost small" onClick={() => alternarActivo(e)}>{e.activo === false ? "Activar" : "Desactivar"}</button>
@@ -6625,14 +6862,20 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
         </div>
       )}
 
+      {expEmp && <ExpedienteEmpleado emp={expEmp} setEmpleados={setEmpleados} onClose={() => setExpEmp(null)} />}
+
       {/* ===== Formulario de empleado ===== */}
       {openEmp && (
         <div className="hw-modal-overlay" onClick={() => setOpenEmp(false)}>
-          <div className="hw-modal pro" style={{ maxWidth: 640, maxHeight: "94vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+          <div className="hw-modal pro" style={{ width: "min(1180px, 96vw)", maxWidth: "96vw", maxHeight: "94vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">{editEmpId ? "Editar empleado" : "Nuevo empleado"}</div><button className="hw-close" onClick={() => setOpenEmp(false)}><X size={18} /></button></div>
             <div className="hw-pro-body">
 
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(440px, 1fr))", gap: 14, alignItems: "start" }}>
+            <div style={{ minWidth: 0 }}>
             <SeccionNomina titulo="Datos del empleado">
+              <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
               <div style={grid2}>
                 <FieldRow label="Cód. Emp."><input className="hw-input" value={eCodigo} onChange={(e) => setECodigo(e.target.value)} /></FieldRow>
                 <FieldRow label="Cédula"><input className="hw-input" value={eCedula} onChange={(e) => setECedula(e.target.value)} /></FieldRow>
@@ -6648,6 +6891,33 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
               <div style={grid2}>
                 <FieldRow label="Teléfono"><input className="hw-input" value={eTelefono} onChange={(e) => setETelefono(e.target.value)} /></FieldRow>
                 <FieldRow label="Fecha de ingreso"><input className="hw-input" type="date" value={eIngreso} onChange={(e) => setEIngreso(e.target.value)} /></FieldRow>
+              </div>
+              </div>
+              <div style={{ width: 124, flexShrink: 0, textAlign: "center" }}>
+                <label style={{ cursor: "pointer", display: "block" }} title="Subir foto del empleado">
+                  {eFotoPerfil ? (
+                    <img src={eFotoPerfil} alt="Foto del empleado" style={{ width: 124, height: 150, objectFit: "cover", borderRadius: 10, border: "1px solid var(--line, #E4E7EC)" }} />
+                  ) : (
+                    <div style={{ width: 124, height: 150, borderRadius: 10, border: "2px dashed #B9BDC7", background: "#F5F7FA", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: "var(--muted)", gap: 6 }}>
+                      <User size={44} />
+                      <span style={{ fontSize: 12 }}>Subir foto</span>
+                    </div>
+                  )}
+                  <input type="file" accept="image/*" style={{ display: "none" }} onChange={subirFotoPerfil} />
+                </label>
+                {eFotoPerfil && <button type="button" className="hw-btn ghost small" style={{ marginTop: 6 }} onClick={() => setEFotoPerfil("")}>Quitar foto</button>}
+              </div>
+              </div>
+            </SeccionNomina>
+
+            <SeccionNomina titulo="Referencias y contacto de urgencia">
+              <div style={grid2}>
+                <FieldRow label="Referido por"><input className="hw-input" value={eRefNombre} onChange={(e) => setERefNombre(e.target.value)} placeholder="Nombre de quien lo refiere" /></FieldRow>
+                <FieldRow label="Teléfono de quien refiere"><input className="hw-input" value={eRefTel} onChange={(e) => setERefTel(e.target.value)} placeholder="809-000-0000" /></FieldRow>
+              </div>
+              <div style={grid2}>
+                <FieldRow label="En caso de urgencia llamar a"><input className="hw-input" value={eUrgNombre} onChange={(e) => setEUrgNombre(e.target.value)} placeholder="Nombre y parentesco" /></FieldRow>
+                <FieldRow label="Teléfono de urgencia"><input className="hw-input" value={eUrgTel} onChange={(e) => setEUrgTel(e.target.value)} placeholder="809-000-0000" /></FieldRow>
               </div>
             </SeccionNomina>
 
@@ -6674,6 +6944,8 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
               <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 6 }}>Puede tomar la foto con la cámara o elegirla de la galería. Se reduce de tamaño automáticamente al guardarla.</div>
             </SeccionNomina>
 
+            </div>
+            <div style={{ minWidth: 0 }}>
             <SeccionNomina titulo="Modalidad de pago y salario">
               <FieldRow label="¿Cómo se le paga? *">
                 <select className="hw-input" value={eModalidad} onChange={(e) => { const v = e.target.value; setEModalidad(v); if (!editEmpId) setELey(!(v === "Por hora" || v === "Por día")); if ((v === "Por hora" || v === "Por día") && n(ePagoDia) === 0 && tarifaDiaDe(eCargo) > 0) setEPagoDia(String(tarifaDiaDe(eCargo))); }}>
@@ -6769,7 +7041,9 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
               )}
             </SeccionNomina>
 
-            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={guardarEmpleado}>Guardar empleado</button>
+            </div>
+            </div>
+            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14, marginTop: 14 }} onClick={guardarEmpleado}>Guardar empleado</button>
             </div>
           </div>
         </div>
