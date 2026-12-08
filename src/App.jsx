@@ -7231,6 +7231,8 @@ function PonchePublico() {
   const [info, setInfo] = useState(null);
   const [msg, setMsg] = useState("");
   const [msgOk, setMsgOk] = useState(true);
+  const [detalle, setDetalle] = useState("");
+  const [huella, setHuella] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [reloj, setReloj] = useState(new Date());
 
@@ -7246,10 +7248,15 @@ function PonchePublico() {
   }, []);
 
   const empleado = (lista || []).find((e) => e.id === empId);
-  function volver() { setEmpId(""); setPin(""); setInfo(null); setMsg(""); }
+  function volver() { setEmpId(""); setPin(""); setInfo(null); setMsg(""); setDetalle(""); setHuella(false); }
+  // Al tocar el nombre se muestra una huella animada (solo decorativa) y luego se pide el PIN
+  function elegirEmpleado(id) {
+    setEmpId(id); setMsg(""); setDetalle(""); setHuella(true);
+    setTimeout(() => setHuella(false), 1800);
+  }
 
   async function llamar(accion) {
-    setOcupado(true); setMsg("");
+    setOcupado(true); setMsg(""); setDetalle("");
     let ub = null;
     if (accion !== "estado") ub = await pedirUbicacion();
     const { data, error } = await supabase.rpc("ponche_marcar", { p_empleado: empId, p_pin: pin, p_accion: accion, p_lat: ub ? ub.lat : null, p_lng: ub ? ub.lng : null });
@@ -7260,7 +7267,7 @@ function PonchePublico() {
       setInfo(data); setMsg(data.estado === "no_laboral" ? data.mensaje : ""); setMsgOk(true);
       return;
     }
-    setMsg(data.mensaje || ""); setMsgOk(!!data.ok);
+    setMsg(data.mensaje || ""); setDetalle(data.detalle || ""); setMsgOk(!!data.ok);
     if (data.estado) setInfo((prev) => ({ ...(prev || {}), ...data }));
     if (data.ok && accion === "salida") setTimeout(volver, 9000);
   }
@@ -7273,6 +7280,16 @@ function PonchePublico() {
 
   return (
     <div style={fondo}>
+      <style>{`
+        @keyframes pnEntrar { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pnPulso { 0% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.07); opacity: 1; } 100% { transform: scale(1); opacity: 0.9; } }
+        @keyframes pnBarrido { 0% { top: 4%; } 50% { top: 92%; } 100% { top: 4%; } }
+        .pn-nombre { display: block; width: 100%; text-align: left; padding: 14px 14px; margin-bottom: 10px; font-size: 17px; font-weight: 600; color: #fff; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); border-radius: 14px; cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,0.22); opacity: 0; animation: pnEntrar 0.5s ease-out forwards; transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease; }
+        .pn-nombre:hover { transform: translateY(-2px); background: rgba(255,255,255,0.18); box-shadow: 0 10px 22px rgba(0,0,0,0.3); }
+        .pn-nombre:active { transform: scale(0.98); box-shadow: 0 3px 8px rgba(0,0,0,0.25); }
+        .pn-huella-caja { position: relative; width: 130px; height: 130px; margin: 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255,255,255,0.1); box-shadow: 0 0 0 6px rgba(255,255,255,0.08), 0 10px 26px rgba(0,0,0,0.3); overflow: hidden; animation: pnPulso 1.2s ease-in-out infinite; }
+        .pn-huella-barra { position: absolute; left: 12%; right: 12%; height: 3px; border-radius: 2px; background: #7FE0A8; box-shadow: 0 0 12px #7FE0A8; animation: pnBarrido 1.2s ease-in-out infinite; }
+      `}</style>
       <div style={{ fontSize: 13, letterSpacing: 1, opacity: 0.8, textTransform: "uppercase", textAlign: "center" }}>Ingeniería &amp; Tecnología Henríquez</div>
       <div style={{ fontSize: 40, fontWeight: 800, marginTop: 8 }}>{hora}</div>
       <div style={{ fontSize: 14, opacity: 0.85, marginBottom: 18, textTransform: "capitalize" }}>{fecha}</div>
@@ -7282,12 +7299,30 @@ function PonchePublico() {
             <div style={{ fontWeight: 700, marginBottom: 10, fontSize: 16 }}>¿Quién eres?</div>
             {lista === null && <div>Cargando...</div>}
             {lista && lista.length === 0 && <div>No hay empleados disponibles.</div>}
-            {(lista || []).map((e) => (
-              <button key={e.id} onClick={() => { setEmpId(e.id); setMsg(""); }} style={{ display: "block", width: "100%", textAlign: "left", padding: "14px 12px", marginBottom: 8, fontSize: 17, fontWeight: 600, color: "#fff", background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 12, cursor: "pointer" }}>{e.nombre}</button>
+            {(lista || []).map((e, i) => (
+              <button key={e.id} onClick={() => elegirEmpleado(e.id)} className="pn-nombre" style={{ animationDelay: (i * 90) + "ms" }}>{e.nombre}</button>
             ))}
           </>
         )}
-        {empId && !info && (
+        {empId && !info && huella && (
+          <div style={{ textAlign: "center", padding: "10px 0 6px" }}>
+            <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 14 }}>{empleado ? empleado.nombre : ""}</div>
+            <div className="pn-huella-caja">
+              <svg width="120" height="120" viewBox="0 0 64 64" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+                <path d="M32 8c-9 0-16 7-16 16v6" />
+                <path d="M32 8c9 0 16 7 16 16v4c0 4 1 8 3 11" />
+                <path d="M32 15c-5 0-9 4-9 9v8c0 6-2 10-5 14" />
+                <path d="M32 15c5 0 9 4 9 9v7c0 7 2 12 5 17" />
+                <path d="M32 22c-2 0-3 1-3 3v8c0 8-3 14-7 19" />
+                <path d="M32 22c2 0 3 1 3 3v6c0 9 2 15 5 22" />
+                <path d="M32 31v8c0 6-1 11-3 16" />
+              </svg>
+              <div className="pn-huella-barra" />
+            </div>
+            <div style={{ fontSize: 14, opacity: 0.85, marginTop: 12 }}>Un momento…</div>
+          </div>
+        )}
+        {empId && !info && !huella && (
           <>
             <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 4 }}>{empleado ? empleado.nombre : ""}</div>
             <div style={{ fontSize: 14, opacity: 0.85, marginBottom: 10 }}>Escribe tu PIN de 4 números</div>
@@ -7307,7 +7342,12 @@ function PonchePublico() {
             <button onClick={volver} style={{ width: "100%", marginTop: 14, background: "none", border: "none", color: "#fff", opacity: 0.8, fontSize: 14, cursor: "pointer" }}>Salir</button>
           </>
         )}
-        {msg && <div style={{ marginTop: 14, padding: "10px 12px", borderRadius: 10, fontSize: 15, fontWeight: 600, background: msgOk ? "rgba(46,125,50,0.35)" : "rgba(192,57,43,0.4)" }}>{msg}</div>}
+        {msg && (
+          <div style={{ marginTop: 14, padding: "12px 14px", borderRadius: 12, textAlign: detalle ? "center" : "left", background: msgOk ? "rgba(46,125,50,0.35)" : "rgba(192,57,43,0.4)" }}>
+            <div style={{ fontSize: detalle ? 18 : 15, fontWeight: 700, lineHeight: 1.35 }}>{msg}</div>
+            {detalle && <div style={{ fontSize: 13.5, opacity: 0.92, marginTop: 6 }}>{detalle}</div>}
+          </div>
+        )}
       </div>
       <div style={{ fontSize: 12, opacity: 0.6, marginTop: 14, textAlign: "center", maxWidth: 380 }}>La hora la toma el sistema. Se guarda también tu ubicación al marcar.</div>
     </div>
