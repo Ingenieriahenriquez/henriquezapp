@@ -7300,6 +7300,7 @@ function PonchePublico() {
   return (
     <div style={fondo}>
       <style>{`
+        @import url("https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&display=swap");
         @keyframes pnEntrar { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes pnPulso { 0% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.07); opacity: 1; } 100% { transform: scale(1); opacity: 0.9; } }
         @keyframes pnBarrido { 0% { top: 4%; } 50% { top: 92%; } 100% { top: 4%; } }
@@ -7329,8 +7330,14 @@ function PonchePublico() {
             <path d="M32 8c-9 0-16 7-16 16v6" /><path d="M32 8c9 0 16 7 16 16v4c0 4 1 8 3 11" /><path d="M32 15c-5 0-9 4-9 9v8c0 6-2 10-5 14" /><path d="M32 15c5 0 9 4 9 9v7c0 7 2 12 5 17" /><path d="M32 22c-2 0-3 1-3 3v8c0 8-3 14-7 19" /><path d="M32 22c2 0 3 1 3 3v6c0 9 2 15 5 22" />
           </svg>
         </div>
-        <div style={{ fontSize: 13, letterSpacing: 1, opacity: 0.8, textTransform: "uppercase" }}>Ingeniería &amp; Tecnología Henríquez</div>
-        <div style={{ fontSize: 16, marginTop: 6, color: "#93C5FD", fontWeight: 600 }}>{saludo}</div>
+        <div style={{ display: "inline-block", fontSize: 15, fontWeight: 700, letterSpacing: 1.5, textTransform: "uppercase", paddingBottom: 5, borderBottom: "3px solid #60A5FA" }}>Ingeniería &amp; Tecnología Henríquez</div>
+        <div style={{ fontFamily: "'Dancing Script','Segoe Script',cursive", fontSize: 24, fontWeight: 600, marginTop: 6, color: "#E6EFFF", lineHeight: 1.1 }}>Tecnological professional</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "2px auto 0", maxWidth: 300 }}>
+          <div style={{ flex: 1, height: 1, background: "#8AA0C8" }} />
+          <span style={{ fontSize: 12, letterSpacing: 0.5, color: "#B9C8E6" }}>RNC: 132-450345</span>
+          <div style={{ flex: 1, height: 1, background: "#8AA0C8" }} />
+        </div>
+        <div style={{ fontSize: 16, marginTop: 10, color: "#93C5FD", fontWeight: 600 }}>{saludo}</div>
         <div style={{ fontSize: 40, fontWeight: 800, marginTop: 2 }}>{hora}</div>
         <div style={{ fontSize: 14, opacity: 0.85, marginBottom: 12, textTransform: "capitalize" }}>{fecha}</div>
         {mostrarJornada && (
@@ -7406,6 +7413,10 @@ function PonchePublico() {
         )}
       </div>
       <div style={{ fontSize: 12, opacity: 0.6, marginTop: 14, textAlign: "center", maxWidth: 380 }}>La hora la toma el sistema. Se guarda también tu ubicación al marcar.</div>
+      <div style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 420, textAlign: "center", marginTop: 22, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,0.18)" }}>
+        <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: 2, color: "#93C5FD" }}>HENRIQUEZ SYSTEMS SUITE</div>
+        <div style={{ fontSize: 12, color: "#B9C8E6", marginTop: 3 }}>Sistema de Facturación &amp; Gestión</div>
+      </div>
     </div>
   );
 }
