@@ -7240,15 +7240,16 @@ function PonchePublico() {
     const t = setInterval(() => setReloj(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
-  useEffect(() => {
+  function cargarLista() {
     supabase.rpc("ponche_lista").then(({ data, error }) => {
       if (error) { setMsg("No se pudo cargar la lista. Revisa tu internet e inténtalo otra vez."); setMsgOk(false); setLista([]); }
       else setLista(data || []);
     });
-  }, []);
+  }
+  useEffect(() => { cargarLista(); }, []);
 
   const empleado = (lista || []).find((e) => e.id === empId);
-  function volver() { setEmpId(""); setPin(""); setInfo(null); setMsg(""); setDetalle(""); setHuella(false); }
+  function volver() { setEmpId(""); setPin(""); setInfo(null); setMsg(""); setDetalle(""); setHuella(false); cargarLista(); }
   // Al tocar el nombre se muestra una huella animada (solo decorativa) y luego se pide el PIN
   function elegirEmpleado(id) {
     setEmpId(id); setMsg(""); setDetalle(""); setHuella(true);
@@ -7272,8 +7273,26 @@ function PonchePublico() {
     if (data.ok && accion === "salida") setTimeout(volver, 9000);
   }
 
-  const fondo = { minHeight: "100vh", background: "linear-gradient(160deg,#0B1B33,#16345E)", color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 16px", fontFamily: "system-ui, sans-serif" };
-  const caja = { width: "100%", maxWidth: 420, background: "rgba(255,255,255,0.08)", borderRadius: 16, padding: 18, boxShadow: "0 8px 30px rgba(0,0,0,0.25)" };
+  // Hora de República Dominicana en minutos (para el saludo y la barra de la jornada)
+  const partesRD = new Intl.DateTimeFormat("en-US", { timeZone: ZONA_RD, hour: "numeric", minute: "numeric", hour12: false, weekday: "short" }).formatToParts(reloj);
+  const minRD = (parseInt((partesRD.find((x) => x.type === "hour") || {}).value, 10) % 24) * 60 + parseInt((partesRD.find((x) => x.type === "minute") || {}).value, 10);
+  const diaRD = (partesRD.find((x) => x.type === "weekday") || {}).value;
+  const saludo = minRD < 720 ? "Buenos días, equipo" : minRD < 1080 ? "Buenas tardes, equipo" : "Buenas noches, equipo";
+  const jIni = 540, jFin = diaRD === "Sat" ? 720 : 1080;
+  const durTxt = (m) => { const h = Math.floor(m / 60), r = m % 60; return (h ? h + " h " : "") + (r || !h ? r + " min" : "").trim(); };
+  const mostrarJornada = diaRD !== "Sun";
+  const pctJornada = minRD <= jIni ? 0 : minRD >= jFin ? 100 : Math.round(((minRD - jIni) / (jFin - jIni)) * 100);
+  const textoJornada = minRD < jIni ? "Faltan " + durTxt(jIni - minRD) + " para iniciar" : minRD < jFin ? "Jornada en curso · faltan " + durTxt(jFin - minRD) : "Jornada terminada";
+  const COLORES_PN = ["#FCD34D", "#A5B4FC", "#F9A8D4", "#6EE7B7", "#FDBA74", "#7DD3FC", "#C4B5FD", "#FCA5A5"];
+  const iniciales = (n) => {
+    const pal = String(n || "").replace(/\(.*?\)/g, " ").split(/[\s.]+/).filter((w) => w && !["DE", "LA", "DEL", "ING", "LOS"].includes(w.toUpperCase()));
+    return ((pal[0] || "?")[0] + (pal[1] ? pal[1][0] : "")).toUpperCase();
+  };
+  const hayEstado = (lista || []).some((e) => e.estado);
+  const presentes = (lista || []).filter((e) => e.estado === "presente" || e.estado === "salio").length;
+
+  const fondo = { minHeight: "100vh", background: "linear-gradient(160deg,#0B1B33,#16345E)", color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", padding: "24px 16px", fontFamily: "system-ui, sans-serif", position: "relative", overflow: "hidden" };
+  const caja = { width: "100%", maxWidth: 420, background: "rgba(255,255,255,0.08)", borderRadius: 16, padding: 18, boxShadow: "0 8px 30px rgba(0,0,0,0.25)", position: "relative", zIndex: 1 };
   const boton = (color) => ({ width: "100%", padding: "18px 12px", fontSize: 20, fontWeight: 800, border: "none", borderRadius: 14, color: "#fff", background: color, cursor: "pointer", opacity: ocupado ? 0.6 : 1 });
   const hora = reloj.toLocaleTimeString("en-US", { timeZone: ZONA_RD, hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true });
   const fecha = reloj.toLocaleDateString("es-DO", { timeZone: ZONA_RD, weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
@@ -7284,24 +7303,61 @@ function PonchePublico() {
         @keyframes pnEntrar { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes pnPulso { 0% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.07); opacity: 1; } 100% { transform: scale(1); opacity: 0.9; } }
         @keyframes pnBarrido { 0% { top: 4%; } 50% { top: 92%; } 100% { top: 4%; } }
-        .pn-nombre { display: block; width: 100%; text-align: left; padding: 14px 14px; margin-bottom: 10px; font-size: 17px; font-weight: 600; color: #fff; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); border-radius: 14px; cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,0.22); opacity: 0; animation: pnEntrar 0.5s ease-out forwards; transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease; }
-        .pn-nombre:hover { transform: translateY(-2px); background: rgba(255,255,255,0.18); box-shadow: 0 10px 22px rgba(0,0,0,0.3); }
-        .pn-nombre:active { transform: scale(0.98); box-shadow: 0 3px 8px rgba(0,0,0,0.25); }
+        @property --pnAng { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+        @keyframes pnGira { to { --pnAng: 360deg; } }
+        @keyframes pnLatido { 0%, 100% { box-shadow: 0 6px 16px rgba(0,0,0,0.22), 0 0 6px var(--cs); } 50% { box-shadow: 0 6px 16px rgba(0,0,0,0.22), 0 0 22px 3px var(--cs); } }
+        @keyframes pnAro { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(1.8); opacity: 0; } }
+        @keyframes pnFlota { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+        .pn-orbe { position: absolute; border-radius: 50%; background: #2A5BD7; opacity: 0.22; animation: pnFlota 7s ease-in-out infinite; pointer-events: none; z-index: 0; }
+        .pn-logo { position: relative; width: 58px; height: 58px; border-radius: 50%; background: #1D4ED8; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px; box-shadow: 0 0 18px rgba(96,165,250,0.5); }
+        .pn-logo::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #60A5FA; animation: pnAro 2.2s ease-out infinite; }
+        .pn-nombre { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 11px 14px; margin-bottom: 12px; font-size: 16px; font-weight: 600; color: #fff; background: rgba(255,255,255,0.1); border: 1px solid var(--c); border-radius: 14px; cursor: pointer; opacity: 0; animation: pnEntrar 0.5s ease-out forwards, pnLatido 2.8s ease-in-out 0.6s infinite; transition: transform 0.18s ease, background 0.18s ease; }
+        .pn-nombre::before { content: ""; position: absolute; inset: -1px; border-radius: 14px; padding: 3px; background: conic-gradient(from var(--pnAng), transparent 0%, transparent 55%, var(--c) 80%, #fff 90%, transparent 100%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask-composite: exclude; animation: pnGira 3.2s linear infinite; pointer-events: none; }
+        .pn-av { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; color: #0B1B33; flex: none; }
+        .pn-est { margin-left: auto; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px; white-space: nowrap; flex: none; }
+        .pn-nombre:hover { transform: translateY(-2px); background: rgba(255,255,255,0.17); }
+        .pn-nombre:active { transform: scale(0.98); }
         .pn-huella-caja { position: relative; width: 130px; height: 130px; margin: 0 auto; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255,255,255,0.1); box-shadow: 0 0 0 6px rgba(255,255,255,0.08), 0 10px 26px rgba(0,0,0,0.3); overflow: hidden; animation: pnPulso 1.2s ease-in-out infinite; }
         .pn-huella-barra { position: absolute; left: 12%; right: 12%; height: 3px; border-radius: 2px; background: #7FE0A8; box-shadow: 0 0 12px #7FE0A8; animation: pnBarrido 1.2s ease-in-out infinite; }
       `}</style>
-      <div style={{ fontSize: 13, letterSpacing: 1, opacity: 0.8, textTransform: "uppercase", textAlign: "center" }}>Ingeniería &amp; Tecnología Henríquez</div>
-      <div style={{ fontSize: 40, fontWeight: 800, marginTop: 8 }}>{hora}</div>
-      <div style={{ fontSize: 14, opacity: 0.85, marginBottom: 18, textTransform: "capitalize" }}>{fecha}</div>
+      <div className="pn-orbe" style={{ width: 170, height: 170, top: -50, right: -50 }} />
+      <div className="pn-orbe" style={{ width: 100, height: 100, top: 360, left: -35, animationDelay: "2s" }} />
+      <div className="pn-orbe" style={{ width: 130, height: 130, bottom: 40, right: -40, animationDelay: "4s" }} />
+      <div style={{ position: "relative", zIndex: 1, textAlign: "center", width: "100%" }}>
+        <div className="pn-logo">
+          <svg width="32" height="32" viewBox="0 0 64 64" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+            <path d="M32 8c-9 0-16 7-16 16v6" /><path d="M32 8c9 0 16 7 16 16v4c0 4 1 8 3 11" /><path d="M32 15c-5 0-9 4-9 9v8c0 6-2 10-5 14" /><path d="M32 15c5 0 9 4 9 9v7c0 7 2 12 5 17" /><path d="M32 22c-2 0-3 1-3 3v8c0 8-3 14-7 19" /><path d="M32 22c2 0 3 1 3 3v6c0 9 2 15 5 22" />
+          </svg>
+        </div>
+        <div style={{ fontSize: 13, letterSpacing: 1, opacity: 0.8, textTransform: "uppercase" }}>Ingeniería &amp; Tecnología Henríquez</div>
+        <div style={{ fontSize: 16, marginTop: 6, color: "#93C5FD", fontWeight: 600 }}>{saludo}</div>
+        <div style={{ fontSize: 40, fontWeight: 800, marginTop: 2 }}>{hora}</div>
+        <div style={{ fontSize: 14, opacity: 0.85, marginBottom: 12, textTransform: "capitalize" }}>{fecha}</div>
+        {mostrarJornada && (
+          <div style={{ width: "100%", maxWidth: 420, margin: "0 auto 16px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, opacity: 0.8 }}><span>9:00 AM</span><span>Jornada de hoy</span><span>{diaRD === "Sat" ? "12:00 PM" : "6:00 PM"}</span></div>
+            <div style={{ height: 7, borderRadius: 4, background: "rgba(255,255,255,0.14)", marginTop: 4, overflow: "hidden" }}><div style={{ width: pctJornada + "%", height: 7, borderRadius: 4, background: "#34D399", transition: "width 1s ease" }} /></div>
+            <div style={{ fontSize: 12, marginTop: 5, color: "#93C5FD" }}>{textoJornada}</div>
+          </div>
+        )}
+      </div>
       <div style={caja}>
         {!empId && (
           <>
-            <div style={{ fontWeight: 700, marginBottom: 10, fontSize: 16 }}>¿Quién eres?</div>
+            <div style={{ fontWeight: 700, marginBottom: 12, fontSize: 16, display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span>¿Quién eres?</span>{hayEstado && <span style={{ fontSize: 12, fontWeight: 600, opacity: 0.85 }}>{presentes} de {(lista || []).length} presentes</span>}</div>
             {lista === null && <div>Cargando...</div>}
             {lista && lista.length === 0 && <div>No hay empleados disponibles.</div>}
-            {(lista || []).map((e, i) => (
-              <button key={e.id} onClick={() => elegirEmpleado(e.id)} className="pn-nombre" style={{ animationDelay: (i * 90) + "ms" }}>{e.nombre}</button>
-            ))}
+            {(lista || []).map((e, i) => {
+              const col = COLORES_PN[i % COLORES_PN.length];
+              const est = e.estado === "presente" ? { t: "Presente", bg: "#14532D", c: "#BBF7D0" } : e.estado === "salio" ? { t: "Ya salió", bg: "#4B3A0E", c: "#FDE68A" } : e.estado ? { t: "Sin marcar", bg: "rgba(255,255,255,0.16)", c: "#DBE6FB" } : null;
+              return (
+                <button key={e.id} onClick={() => elegirEmpleado(e.id)} className="pn-nombre" style={{ "--c": col, "--cs": col + "99", animationDelay: (i * 110) + "ms, " + (600 + i * 110) + "ms" }}>
+                  <span className="pn-av" style={{ background: col }}>{iniciales(e.nombre)}</span>
+                  <span style={{ lineHeight: 1.2 }}>{e.nombre}</span>
+                  {est && <span className="pn-est" style={{ background: est.bg, color: est.c }}>{est.t}</span>}
+                </button>
+              );
+            })}
           </>
         )}
         {empId && !info && huella && (
