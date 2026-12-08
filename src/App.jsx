@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Users, FileText, ClipboardList, Package, LayoutDashboard, Plus, X, Check, AlertTriangle, Search, Wallet, Clock, ShieldAlert, Wrench, ShoppingCart, Edit2, ArrowRight, Hammer, MapPin, Printer, MessageCircle, BarChart3, UserCog, Barcode, Coins, LineChart, Banknote, Settings, Headphones, Briefcase, Download, Share2, Mail, Lock, User, Eye, EyeOff, LogOut, Landmark, ArrowLeftRight, CreditCard, Camera } from "lucide-react";
+import { Users, FileText, ClipboardList, Package, LayoutDashboard, Plus, X, Check, AlertTriangle, Search, Wallet, Clock, ShieldAlert, Wrench, ShoppingCart, Edit2, ArrowRight, Hammer, MapPin, Printer, MessageCircle, BarChart3, UserCog, Barcode, Coins, LineChart, Banknote, Settings, Headphones, Briefcase, Download, Share2, Mail, Lock, User, Eye, EyeOff, LogOut, Landmark, ArrowLeftRight, CreditCard, Camera, Trash2 } from "lucide-react";
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from "recharts";
 import { useSupabaseState } from "./useSupabaseState";
 import { TARJETAS_BANCO } from "./tarjetasBancos";
@@ -3645,6 +3645,13 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
     setTab("facturacion");
   }
 
+  function eliminarCotizacion(c) {
+    const total = calcTotal(c.items, c.aplicaItbis).total;
+    const aviso = c.estado === "Aprobada" ? "\n\nOjo: esta cotización ya fue aprobada y se convirtió en factura. La factura NO se borra, solo esta cotización." : "";
+    if (!window.confirm(`¿Eliminar la cotización ${c.numero} de ${c.clienteNombre} por ${money(total)}?\n\nEsta acción no se puede deshacer.${aviso}`)) return;
+    setCotizaciones(cotizaciones.filter((x) => x.id !== c.id));
+  }
+
   function abrirImpresion(c) {
     const cliente = clientes.find((cl) => cl.nombre === c.clienteNombre);
     const totC = calcTotal(c.items, c.aplicaItbis).total;
@@ -3691,6 +3698,7 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
                         <button className="hw-btn soft-red small" onClick={() => marcar(c.id, "Rechazada")}>Rechazar</button>
                       </>
                     )}
+                    <button className="hw-btn ghost small" title="Eliminar cotización" onClick={() => eliminarCotizacion(c)}><Trash2 size={12} /> Eliminar</button>
                   </td>
                 </tr>
               );
