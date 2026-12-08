@@ -2169,6 +2169,14 @@ function Clientes({ clientes, setClientes, facturas }) {
   }
   function cerrarModal() { setOpen(false); setEditId(null); setForm(FORM_VACIO); }
 
+  function eliminarCliente(c) {
+    const nFact = facturas.filter((f) => f.clienteId === c.id || f.clienteNombre === c.nombre).length;
+    const aviso = nFact > 0 ? `\n\nEste cliente tiene ${nFact} factura(s). Las facturas NO se borran, se quedan con su nombre.` : "";
+    if (!window.confirm(`¿Eliminar al cliente ${c.nombre}${c.negocio ? " (" + c.negocio + ")" : ""}?\n\nEsta acción no se puede deshacer.${aviso}`)) return;
+    setClientes(clientes.filter((x) => x.id !== c.id));
+    if (selected && selected.id === c.id) setSelected(null);
+  }
+
   function guardar() {
     if (!form.nombre.trim()) return;
     if (editId) {
@@ -2205,7 +2213,7 @@ function Clientes({ clientes, setClientes, facturas }) {
                   <td>{c.negocio || "—"}</td>
                   <td className="hw-mono">{c.rnc || "—"}</td>
                   <td>{c.telefono || "—"}</td>
-                  <td style={{ whiteSpace: "nowrap" }}><button className="hw-btn soft-blue small" onClick={(e) => { e.stopPropagation(); setSelected(c); }}>Ver</button> <button className="hw-btn small" onClick={(e) => { e.stopPropagation(); abrirEditar(c); }}><Edit2 size={12} /> Editar</button></td>
+                  <td style={{ whiteSpace: "nowrap" }}><button className="hw-btn soft-blue small" onClick={(e) => { e.stopPropagation(); setSelected(c); }}>Ver</button> <button className="hw-btn small" onClick={(e) => { e.stopPropagation(); abrirEditar(c); }}><Edit2 size={12} /> Editar</button> <button className="hw-btn soft-red small" title="Eliminar cliente" onClick={(e) => { e.stopPropagation(); eliminarCliente(c); }}><Trash2 size={12} /></button></td>
                 </tr>
               ))}
               {filtered.length === 0 && <tr><td colSpan={5} className="hw-empty">No se encontraron clientes</td></tr>}
@@ -2219,6 +2227,7 @@ function Clientes({ clientes, setClientes, facturas }) {
               <div className="hw-panel-title">{selected.nombre}</div>
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 <button className="hw-btn small" onClick={() => abrirEditar(selected)}><Edit2 size={12} /> Editar cliente</button>
+                <button className="hw-btn soft-red small" onClick={() => eliminarCliente(selected)}><Trash2 size={12} /> Eliminar</button>
                 <button className="hw-close" onClick={() => setSelected(null)}><X size={16} /></button>
               </div>
             </div>
