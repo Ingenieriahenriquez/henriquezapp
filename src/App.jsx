@@ -2155,15 +2155,29 @@ function Clientes({ clientes, setClientes, facturas }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(null);
-  const [form, setForm] = useState({ nombre: "", negocio: "", rnc: "", telefono: "", correo: "", direccion: "", nota: "" });
+  const [editId, setEditId] = useState(null);
+  const FORM_VACIO = { nombre: "", negocio: "", rnc: "", telefono: "", correo: "", direccion: "", nota: "" };
+  const [form, setForm] = useState(FORM_VACIO);
 
-  const filtered = clientes.filter((c) => (c.nombre + c.negocio).toLowerCase().includes(q.toLowerCase()));
+  const filtered = clientes.filter((c) => ((c.nombre || "") + (c.negocio || "")).toLowerCase().includes(q.toLowerCase()));
+
+  function abrirNuevo() { setEditId(null); setForm(FORM_VACIO); setOpen(true); }
+  function abrirEditar(c) {
+    setEditId(c.id);
+    setForm({ nombre: c.nombre || "", negocio: c.negocio || "", rnc: c.rnc || "", telefono: c.telefono || "", correo: c.correo || "", direccion: c.direccion || "", nota: c.nota || "" });
+    setOpen(true);
+  }
+  function cerrarModal() { setOpen(false); setEditId(null); setForm(FORM_VACIO); }
 
   function guardar() {
     if (!form.nombre.trim()) return;
-    setClientes([...clientes, { id: uid(), ...form }]);
-    setForm({ nombre: "", negocio: "", rnc: "", telefono: "", correo: "", direccion: "", nota: "" });
-    setOpen(false);
+    if (editId) {
+      setClientes(clientes.map((c) => (c.id === editId ? { ...c, ...form } : c)));
+      if (selected && selected.id === editId) setSelected({ ...selected, ...form });
+    } else {
+      setClientes([...clientes, { id: uid(), ...form }]);
+    }
+    cerrarModal();
   }
 
   const historial = selected ? facturas.filter((f) => f.clienteId === selected.id || f.clienteNombre === selected.nombre) : [];
@@ -2172,7 +2186,7 @@ function Clientes({ clientes, setClientes, facturas }) {
     <div>
       <div className="hw-header">
         <div><div className="hw-title">Clientes</div><div className="hw-sub">{clientes.length} clientes registrados</div></div>
-        <button className="hw-btn" onClick={() => setOpen(true)}><Plus size={15} /> Nuevo cliente</button>
+        <button className="hw-btn" onClick={abrirNuevo}><Plus size={15} /> Nuevo cliente</button>
       </div>
 
       <div className="hw-search" style={{ marginBottom: 14 }}>
@@ -2191,7 +2205,7 @@ function Clientes({ clientes, setClientes, facturas }) {
                   <td>{c.negocio || "—"}</td>
                   <td className="hw-mono">{c.rnc || "—"}</td>
                   <td>{c.telefono || "—"}</td>
-                  <td><button className="hw-btn soft-blue small" onClick={(e) => { e.stopPropagation(); setSelected(c); }}>Ver</button></td>
+                  <td style={{ whiteSpace: "nowrap" }}><button className="hw-btn soft-blue small" onClick={(e) => { e.stopPropagation(); setSelected(c); }}>Ver</button> <button className="hw-btn small" onClick={(e) => { e.stopPropagation(); abrirEditar(c); }}><Edit2 size={12} /> Editar</button></td>
                 </tr>
               ))}
               {filtered.length === 0 && <tr><td colSpan={5} className="hw-empty">No se encontraron clientes</td></tr>}
@@ -2203,7 +2217,10 @@ function Clientes({ clientes, setClientes, facturas }) {
           <div className="hw-panel">
             <div className="hw-panel-head">
               <div className="hw-panel-title">{selected.nombre}</div>
-              <button className="hw-close" onClick={() => setSelected(null)}><X size={16} /></button>
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <button className="hw-btn small" onClick={() => abrirEditar(selected)}><Edit2 size={12} /> Editar cliente</button>
+                <button className="hw-close" onClick={() => setSelected(null)}><X size={16} /></button>
+              </div>
             </div>
             <div style={{ padding: 18, fontSize: 13 }}>
               {selected.negocio && <p><b>Negocio:</b> {selected.negocio}</p>}
@@ -2228,9 +2245,9 @@ function Clientes({ clientes, setClientes, facturas }) {
       </div>
 
       {open && (
-        <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
+        <div className="hw-modal-overlay" onClick={cerrarModal}>
           <div className="hw-modal pro" onClick={(e) => e.stopPropagation()}>
-            <div className="hw-modal-head"><div className="hw-modal-title">Nuevo cliente</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
+            <div className="hw-modal-head"><div className="hw-modal-title">{editId ? "Editar cliente" : "Nuevo cliente"}</div><button className="hw-close" onClick={cerrarModal}><X size={18} /></button></div>
             <div className="hw-pro-body">
               <div className="hw-sec"><div className="hw-sec-title"><Users size={14} /> Datos del cliente</div><div className="hw-sec-body">
             <FieldRow label="Nombre completo *"><input className="hw-input" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} /></FieldRow>
@@ -2245,7 +2262,7 @@ function Clientes({ clientes, setClientes, facturas }) {
               <div className="hw-sec"><div className="hw-sec-title"><ClipboardList size={14} /> Nota interna</div><div className="hw-sec-body">
             <FieldRow label="Nota interna"><textarea className="hw-input" rows={2} value={form.nota} onChange={(e) => setForm({ ...form, nota: e.target.value })} /></FieldRow>
               </div></div>
-            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={guardar}>Guardar cliente</button>
+            <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={guardar}>{editId ? "Guardar cambios" : "Guardar cliente"}</button>
             </div>
           </div>
         </div>
