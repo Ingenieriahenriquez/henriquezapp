@@ -3466,6 +3466,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
                   <td>{money(t.total)}</td>
                   <td><EstadoBadge estado={f.estado} /></td>
                   <td style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <button className="hw-btn soft-blue small" onClick={() => abrirImpresion(f)}><Eye size={12} /> Ver</button>
                     <button className="hw-btn ghost small" onClick={() => abrirEdicion(f)}><Edit2 size={12} /> Editar</button>
                     <button className="hw-btn soft-blue small" onClick={() => abrirImpresion(f)}><Printer size={12} /> Imprimir</button>
                     <button className="hw-btn soft-green small" onClick={() => whatsappFactura(f)}><MessageCircle size={12} /> WhatsApp</button>
@@ -3728,6 +3729,7 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
                   <td>{money(t.total)}</td>
                   <td><EstadoBadge estado={c.estado} /></td>
                   <td style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <button className="hw-btn soft-blue small" onClick={() => abrirImpresion(c)}><Eye size={12} /> Ver</button>
                     <button className="hw-btn ghost small" onClick={() => abrirEdicion(c)}><Edit2 size={12} /> Editar</button>
                     <button className="hw-btn soft-blue small" onClick={() => abrirImpresion(c)}><Printer size={12} /> Imprimir</button>
                     <button className="hw-btn soft-green small" onClick={() => whatsappCotizacion(c)}><MessageCircle size={12} /> WhatsApp</button>
