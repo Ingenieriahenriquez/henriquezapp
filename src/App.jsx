@@ -4555,6 +4555,12 @@ function Inventario({ productos, setProductos }) {
     setOpen(false);
   }
 
+  function eliminarProducto(p) {
+    const stockTxt = Number(p.stock) > 0 ? `\n\nTodavía tiene ${p.stock} en existencia.` : "";
+    if (!window.confirm(`¿Eliminar el producto "${p.nombre}"${p.codigo ? " (código " + p.codigo + ")" : ""}?\n\nLas facturas y cotizaciones que ya hizo NO se borran.\nEsta acción no se puede deshacer.${stockTxt}`)) return;
+    setProductos(productos.filter((x) => x.id !== p.id));
+  }
+
   function porCodigo(e) {
     if (e.key !== "Enter") return;
     const q = busqueda.trim().toLowerCase();
@@ -4586,6 +4592,7 @@ function Inventario({ productos, setProductos }) {
                 <td style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   <button className="hw-btn ghost small" onClick={() => abrirEdicion(p)}><Edit2 size={12} /> Editar</button>
                   <button className="hw-btn ghost small" onClick={() => setEtiquetaProducto(p)}><Printer size={12} /> Etiqueta</button>
+                  <button className="hw-btn soft-red small" title="Eliminar producto" onClick={() => eliminarProducto(p)}><Trash2 size={12} /> Eliminar</button>
                 </td>
               </tr>
             ))}
