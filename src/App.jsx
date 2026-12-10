@@ -2512,7 +2512,7 @@ function triggerPrint(formato) {
     document.head.appendChild(styleEl);
   }
   styleEl.innerHTML = formato === "ticket"
-    ? "@page { size: 72mm auto; margin: 0; }"
+    ? "@page { margin: 0; }"
     : "@page { size: letter; margin: 14mm; }";
   setTimeout(() => window.print(), 50);
 }
