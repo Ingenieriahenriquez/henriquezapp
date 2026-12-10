@@ -2377,6 +2377,7 @@ function ItemsEditor({ items, setItems, productos, setProductos }) {
   const [nuevoIdx, setNuevoIdx] = useState(null);
   const [np, setNp] = useState({ nombre: "", codigo: "", categoria: "Otro", precio: 0, costo: 0, stock: 0, minimo: 0 });
   const [abiertoIdx, setAbiertoIdx] = useState(null);
+  const [codigoRepetidoNp, setCodigoRepetidoNp] = useState(null);
 
   function update(idx, field, value) {
     const next = [...items];
@@ -2414,10 +2415,13 @@ function ItemsEditor({ items, setItems, productos, setProductos }) {
   }
   function abrirNuevoProducto(idx) {
     setNp({ nombre: items[idx]?.nombre || "", codigo: "", categoria: "Otro", precio: 0, costo: 0, stock: 0, minimo: 0 });
+    setCodigoRepetidoNp(null);
     setNuevoIdx(idx);
   }
   function guardarNuevoProducto() {
     if (!np.nombre.trim()) return;
+    const repetido = productoConCodigo(productos, np.codigo);
+    if (repetido) { setCodigoRepetidoNp(repetido); return; }
     const producto = { id: uid(), nombre: np.nombre.trim(), codigo: np.codigo.trim(), categoria: np.categoria, precio: Number(np.precio) || 0, costo: Number(np.costo) || 0, stock: Number(np.stock) || 0, minimo: Number(np.minimo) || 0 };
     setProductos([...productos, producto]);
     seleccionarProducto(nuevoIdx, producto);
@@ -2470,8 +2474,9 @@ function ItemsEditor({ items, setItems, productos, setProductos }) {
             <FieldRow label="Nombre *">
               <input className="hw-input" autoFocus value={np.nombre} onChange={(e) => setNp({ ...np, nombre: e.target.value })} />
             </FieldRow>
+            {codigoRepetidoNp && <AvisoCodigoRepetido producto={codigoRepetidoNp} />}
             <FieldRow label="Código (barras o referencia)">
-              <input className="hw-input" value={np.codigo} onChange={(e) => setNp({ ...np, codigo: e.target.value })} />
+              <input className={"hw-input" + (codigoRepetidoNp ? " hw-falta" : "")} value={np.codigo} onChange={(e) => { setNp({ ...np, codigo: e.target.value }); setCodigoRepetidoNp(null); }} />
             </FieldRow>
             <FieldRow label="Categoría">
               <input className="hw-input" value={np.categoria} onChange={(e) => setNp({ ...np, categoria: e.target.value })} />
@@ -2494,6 +2499,22 @@ function ItemsEditor({ items, setItems, productos, setProductos }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// Busca un producto con el mismo código (sin importar mayúsculas ni espacios). Un código vacío no cuenta.
+function productoConCodigo(productos, codigo, exceptoId) {
+  const c = String(codigo || "").trim().toLowerCase();
+  if (!c) return null;
+  return productos.find((p) => p.id !== exceptoId && String(p.codigo || "").trim().toLowerCase() === c) || null;
+}
+
+function AvisoCodigoRepetido({ producto }) {
+  return (
+    <div role="alert" style={{ background: "#D9453A", color: "#fff", padding: "10px 14px", borderRadius: 8, margin: "0 0 12px", fontSize: 13.5, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+      <AlertTriangle size={16} />
+      <span>Este código ya existe o está creado{producto && producto.nombre ? " (" + producto.nombre + ")" : ""}. Use otro código.</span>
     </div>
   );
 }
@@ -2851,6 +2872,11 @@ function PrintPreview({ doc, onClose, negocio, productos = [] }) {
     const p = productos.find((p) => p.nombre === nombre);
     return (p && p.caracteristicas && p.caracteristicas.trim()) || "";
   }
+  function codigoDe(it) {
+    if (it.codigo && String(it.codigo).trim()) return String(it.codigo).trim();
+    const p = productos.find((p) => p.nombre === it.nombre);
+    return (p && p.codigo && String(p.codigo).trim()) || "";
+  }
 
   return (
     <div className="hw-modal-overlay" onClick={onClose}>
@@ -2893,6 +2919,7 @@ function PrintPreview({ doc, onClose, negocio, productos = [] }) {
                       <tr key={i}>
                         <td>
                           {it.nombre}
+                          {codigoDe(it) && <div style={{ fontSize: 10.5, color: "#555", marginTop: 1 }}>Cód: {codigoDe(it)}</div>}
                           {carac && <div style={{ fontSize: 10.5, color: "#777", marginTop: 2 }}>{carac}</div>}
                         </td>
                         <td>{it.cantidad}</td><td>{money(it.precio)}</td><td style={{ textAlign: "right" }}>{money(it.cantidad * it.precio)}</td>
@@ -2951,6 +2978,7 @@ function PrintPreview({ doc, onClose, negocio, productos = [] }) {
                 return (
                   <div key={i} style={{ marginBottom: 4 }}>
                     <div>{it.nombre}</div>
+                    {codigoDe(it) && <div style={{ fontSize: 10, color: "#555" }}>Cód: {codigoDe(it)}</div>}
                     {carac && <div style={{ fontSize: 10, color: "#777" }}>{carac}</div>}
                     <div style={{ display: "flex", justifyContent: "space-between" }}>
                       <span>{it.cantidad} x {money(it.precio)}</span>
@@ -3025,6 +3053,7 @@ function PrintPreview({ doc, onClose, negocio, productos = [] }) {
                         <tr key={i}>
                           <td>
                             {it.nombre}
+                            {codigoDe(it) && <div style={{ fontSize: 10.5, color: "#4B5563", marginTop: 1, fontWeight: 400 }}>Cód: {codigoDe(it)}</div>}
                             {carac && <div style={{ fontSize: 10.5, color: "#6B7280", marginTop: 2, fontWeight: 400 }}>{carac}</div>}
                           </td>
                           <td>{it.cantidad}</td><td>{money(it.precio)}</td><td style={{ textAlign: "right" }}>{money(it.cantidad * it.precio)}</td>
@@ -3094,6 +3123,7 @@ function PrintPreview({ doc, onClose, negocio, productos = [] }) {
                   return (
                     <div key={i} style={{ marginBottom: 4 }}>
                       <div>{it.nombre}</div>
+                      {codigoDe(it) && <div style={{ fontSize: 10, color: "#4B5563" }}>Cód: {codigoDe(it)}</div>}
                       {carac && <div style={{ fontSize: 10, color: "#6B7280" }}>{carac.length > 90 ? carac.slice(0, 90).trim() + "…" : carac}</div>}
                       <div style={{ display: "flex", justifyContent: "space-between" }}>
                         <span>{it.cantidad} x {money(it.precio)}</span>
@@ -4468,6 +4498,7 @@ function Inventario({ productos, setProductos }) {
   const [form, setForm] = useState({ nombre: "", codigo: "", categoria: "", costo: 0, precio: 0, stock: 0, minimo: 2, caracteristicas: "" });
   const [etiquetaProducto, setEtiquetaProducto] = useState(null);
   const [intentadoProd, setIntentadoProd] = useState(false);
+  const [codigoRepetido, setCodigoRepetido] = useState(null);
   const [margen, setMargen] = useState(30); // % de ganancia sobre el costo (por defecto 30 %)
   const r2m = (x) => Math.round(x * 100) / 100;
   function cambiarCosto(v) {
@@ -4496,11 +4527,13 @@ function Inventario({ productos, setProductos }) {
     setForm({ nombre: "", codigo: "", categoria: "", costo: 0, precio: 0, stock: 0, minimo: 2, caracteristicas: "" });
     setMargen(30);
     setIntentadoProd(false);
+    setCodigoRepetido(null);
     setOpen(true);
   }
   function abrirEdicion(p) {
     setEditingId(p.id);
     setIntentadoProd(false);
+    setCodigoRepetido(null);
     setMargen(p.costo > 0 && p.precio > 0 ? r2m((p.precio / p.costo - 1) * 100) : 30);
     setForm({ nombre: p.nombre, codigo: p.codigo || "", categoria: p.categoria || "", costo: p.costo || 0, precio: p.precio || 0, stock: p.stock || 0, minimo: p.minimo || 2, caracteristicas: p.caracteristicas || "" });
     setOpen(true);
@@ -4509,6 +4542,8 @@ function Inventario({ productos, setProductos }) {
   function guardar() {
     setIntentadoProd(true);
     if (!form.nombre.trim()) return;
+    const repetido = productoConCodigo(productos, form.codigo, editingId);
+    if (repetido) { setCodigoRepetido(repetido); return; }
     if (editingId) {
       setProductos(productos.map((p) => (p.id === editingId ? { ...p, ...form } : p)));
     } else {
@@ -4566,9 +4601,10 @@ function Inventario({ productos, setProductos }) {
               <div className="hw-sec">
                 <div className="hw-sec-title"><Package size={14} /> Datos del producto</div>
                 <div className="hw-sec-body">
+                  {codigoRepetido && <AvisoCodigoRepetido producto={codigoRepetido} />}
                   <FieldRow label="Nombre *"><input className={"hw-input" + (intentadoProd && !form.nombre.trim() ? " hw-falta" : "")} value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} /></FieldRow>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    <FieldRow label="Código (barras o referencia)"><input className="hw-input" placeholder="Escanea aquí o escribe el código..." value={form.codigo} onChange={(e) => setForm({ ...form, codigo: e.target.value })} /></FieldRow>
+                    <FieldRow label="Código (barras o referencia)"><input className={"hw-input" + (codigoRepetido ? " hw-falta" : "")} placeholder="Escanea aquí o escribe el código..." value={form.codigo} onChange={(e) => { setForm({ ...form, codigo: e.target.value }); setCodigoRepetido(null); }} /></FieldRow>
                     <FieldRow label="Categoría">
               <select className="hw-select" value={form.categoria} onChange={(e) => setForm({ ...form, categoria: e.target.value })}>
                 <option value="">Seleccionar...</option>
