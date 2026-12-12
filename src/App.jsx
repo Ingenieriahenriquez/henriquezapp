@@ -168,6 +168,7 @@ const NAV = [
   { id: "clientes", label: "Clientes", icon: Users },
   { id: "facturacion", label: "Facturación", icon: FileText },
   { id: "cotizaciones", label: "Cotizaciones", icon: ClipboardList },
+  { id: "agenda", label: "Agenda", icon: Clock },
   { id: "recepcion", label: "Recepción equipos", icon: Wrench },
   { id: "ordenes", label: "Órdenes de trabajo", icon: Hammer },
   { id: "inventario", label: "Inventario", icon: Package },
@@ -1423,6 +1424,8 @@ function Panel({ session }) {
   const [ausencias, setAusencias] = useSupabaseState("ausencias");
   const [cuentasBancarias, setCuentasBancarias] = useSupabaseState("cuentas_bancarias");
   const [movimientosBancarios, setMovimientosBancarios] = useSupabaseState("movimientos_bancarios");
+  const [agenda, setAgenda] = useSupabaseState("agenda");
+  const agendaPendHoy = agenda.filter((c) => c.fecha === hoyLocal() && c.estado !== "Cumplido").length;
   const negocio = negocioConfig[0] || BUSINESS;
 
   const miEmail = session?.user?.email || "";
@@ -1821,6 +1824,7 @@ function Panel({ session }) {
           {NAV.filter((n) => puedeVer(n.id)).map((n) => (
             <button key={n.id} className={"hw-nav-btn" + (tab === n.id ? " active" : "") + (n.id !== "dashboard" ? " colored" : "")} style={(() => { const t = TILES.find((x) => x.id === n.id); return t ? { background: `linear-gradient(135deg, ${t.from}, ${t.to})` } : undefined; })()} onClick={() => setTab(n.id)}>
               <span className="hw-nav-ico"><n.icon size={15} /></span><span className="hw-nav-txt">{n.label}</span>
+              {n.id === "agenda" && agendaPendHoy > 0 && <span style={{ marginLeft: "auto", background: "#DC2626", color: "#fff", borderRadius: 10, padding: "0 7px", fontSize: 11, fontWeight: 700, lineHeight: "18px" }}>{agendaPendHoy}</span>}
             </button>
           ))}
         </nav>
@@ -1834,7 +1838,7 @@ function Panel({ session }) {
 
       <main className="hw-main" style={(() => { const t = TILES.find((x) => x.id === tab); return t ? { "--accent": t.from, "--accent2": t.to, "--accent-soft": `color-mix(in srgb, ${t.from} 16%, white)` } : undefined; })()}>
         <div style={{ display: tab === "dashboard" ? "block" : "none" }}>
-          <Dashboard clientes={clientes} facturas={facturas} cotizaciones={cotizaciones} productos={productos} recepciones={recepciones} ordenes={ordenes} setTab={setTab} puedeVer={puedeVer} negocio={negocio} />
+          <Dashboard clientes={clientes} facturas={facturas} cotizaciones={cotizaciones} productos={productos} recepciones={recepciones} ordenes={ordenes} setTab={setTab} puedeVer={puedeVer} negocio={negocio} agenda={agenda} />
         </div>
         <div style={{ display: tab === "clientes" ? "block" : "none" }}>
           <Clientes clientes={clientes} setClientes={setClientes} facturas={facturas} />
@@ -1846,6 +1850,9 @@ function Panel({ session }) {
         </div>
         <div style={{ display: tab === "cotizaciones" ? "block" : "none" }}>
           <Cotizaciones cotizaciones={cotizaciones} setCotizaciones={setCotizaciones} clientes={clientes} productos={productos} setProductos={setProductos} setFacturas={setFacturas} setTab={setTab} negocio={negocio} miEmail={miEmail} />
+        </div>
+        <div style={{ display: tab === "agenda" ? "block" : "none" }}>
+          <Agenda agenda={agenda} setAgenda={setAgenda} clientes={clientes} negocio={negocio} />
         </div>
         <div style={{ display: tab === "recepcion" ? "block" : "none" }}>
           <RecepcionEquipos recepciones={recepciones} setRecepciones={setRecepciones} clientes={clientes} />
@@ -1911,6 +1918,7 @@ const TILES = [
   { id: "inventario", label: "Inventario", icon: Package, from: "#66BB3A", to: "#3F8A1E" },
   { id: "facturacion", label: "Facturación", icon: FileText, from: "#D83B3B", to: "#A52626" },
   { id: "cotizaciones", label: "Cotizaciones", icon: ClipboardList, from: "#E6B422", to: "#B88A0C" },
+  { id: "agenda", label: "Agenda", icon: Clock, from: "#0EA5E9", to: "#0369A1" },
   { id: "recepcion", label: "Recepción\nequipos", icon: Wrench, from: "#8B5CF6", to: "#6D3FD1" },
   { id: "ordenes", label: "Órdenes de\ntrabajo", icon: Hammer, from: "#14B8A6", to: "#0D8577" },
   { id: "compras", label: "Compras a\nsuplidores", icon: ShoppingCart, from: "#8D5A3B", to: "#65402A" },
@@ -1927,7 +1935,15 @@ const TILES = [
   { id: "chatsoporte", label: "Chat\nsoporte", icon: Headphones, from: "#EC4899", to: "#BE185D" },
 ];
 
-function Dashboard({ clientes, facturas, cotizaciones, productos, recepciones, ordenes, setTab, puedeVer, negocio }) {
+function Dashboard({ clientes, facturas, cotizaciones, productos, recepciones, ordenes, setTab, puedeVer, negocio, agenda = [] }) {
+  const [, setTickAg] = useState(0);
+  useEffect(() => { const t = setInterval(() => setTickAg((x) => x + 1), 60000); return () => clearInterval(t); }, []);
+  const hoyAg = hoyLocal();
+  const ahoraMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const minDe = (h) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(h || "")); return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null; };
+  const agendaHoyPend = agenda.filter((c) => c.fecha === hoyAg && c.estado !== "Cumplido").sort((a, b) => String(a.hora || "99:99").localeCompare(String(b.hora || "99:99")));
+  const agendaAtrasados = agenda.filter((c) => c.fecha < hoyAg && c.estado !== "Cumplido").length;
+  const agendaManana = agenda.filter((c) => c.fecha === sumarDiasAg(hoyAg, 1) && c.estado !== "Cumplido").length;
   const [qc, setQc] = useState("");
   const [qa, setQa] = useState("");
   const mesFacturas = facturas.length;
@@ -1960,6 +1976,31 @@ function Dashboard({ clientes, facturas, cotizaciones, productos, recepciones, o
 
   return (
     <div>
+      {puedeVer("agenda") && (agendaHoyPend.length > 0 || agendaAtrasados > 0) && (
+        <div style={{ background: "#FFF4E5", border: "2px solid #E0791C", borderRadius: 12, padding: "12px 14px", margin: "0 0 14px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, gap: 10, flexWrap: "wrap" }}>
+            <div style={{ fontWeight: 700, color: "#8A4B08", fontSize: 14 }}>Agenda de hoy · {fmtFecha(hoyAg)}</div>
+            <div style={{ fontSize: 12, color: "#8A4B08" }}>{agendaHoyPend.length} {agendaHoyPend.length === 1 ? "compromiso pendiente" : "compromisos pendientes"}</div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {agendaHoyPend.map((c) => {
+              const pasada = minDe(c.hora) !== null && minDe(c.hora) < ahoraMin;
+              return (
+                <div key={c.id} onClick={() => setTab("agenda")} style={{ display: "flex", justifyContent: "space-between", gap: 10, background: "#fff", borderRadius: 8, padding: "7px 10px", cursor: "pointer", fontSize: 13 }}>
+                  <span><b>{c.hora ? fmtHora12(c.hora) : "Sin hora"}</b> · {c.titulo} · {c.clienteNombre}</span>
+                  <span style={{ color: pasada ? "#C0392B" : "#B45309", fontWeight: 600, whiteSpace: "nowrap" }}>{pasada ? "Ya pasó la hora" : "Pendiente"}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ fontSize: 12, color: "#8A4B08", marginTop: 8 }}>
+            {agendaAtrasados > 0 && <span style={{ color: "#C0392B", fontWeight: 700 }}>{agendaAtrasados} {agendaAtrasados === 1 ? "atrasado" : "atrasados"} sin marcar · </span>}
+            {agendaManana > 0 ? "Mañana: " + agendaManana + (agendaManana === 1 ? " compromiso" : " compromisos") + " · " : ""}
+            <u style={{ cursor: "pointer" }} onClick={() => setTab("agenda")}>Ver agenda completa</u>
+          </div>
+        </div>
+      )}
+
       <div className="hw-hero">
         <div className="hw-hero-top">
           <div>
@@ -2148,7 +2189,7 @@ function EstadoBadge({ estado }) {
   const map = {
     Pagada: "green", Abonada: "amber", Pendiente: "amber", Anulada: "red", Aprobada: "green", Rechazada: "red",
     Recibido: "grey", "En diagnóstico": "blue", "En reparación": "amber", "Esperando repuesto": "red", Listo: "green", Entregado: "grey",
-    Agendada: "blue", "En proceso": "amber", "Esperando materiales": "red", Completada: "green", Facturada: "grey",
+    Cumplido: "green", Agendada: "blue", "En proceso": "amber", "Esperando materiales": "red", Completada: "green", Facturada: "grey",
   };
   return <span className={"hw-badge " + (map[estado] || "grey")}>{estado}</span>;
 }
@@ -3816,6 +3857,151 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
         </div>
       )}
       <PrintPreview doc={printDoc} onClose={() => setPrintDoc(null)} negocio={negocio} productos={productos} />
+    </div>
+  );
+}
+
+// ---- Agenda de compromisos con clientes ----
+function hoyLocal(d = new Date()) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function sumarDiasAg(iso, n) {
+  const [y, m, d] = String(iso).split("-").map(Number);
+  return hoyLocal(new Date(y, m - 1, d + n));
+}
+function mensajeAgenda(c, negocio) {
+  const hoy = hoyLocal();
+  const cuando = c.fecha === hoy ? "hoy" : c.fecha === sumarDiasAg(hoy, 1) ? "mañana" : "el " + fmtFecha(c.fecha);
+  const hh = new Date().getHours();
+  const saludo = hh >= 18 ? "Buenas noches" : hh >= 12 ? "Buenas tardes" : "Buen día";
+  return `${saludo}, ${c.clienteNombre}. Le recordamos su cita con ${negocio.nombre} ${cuando}${c.hora ? " a las " + fmtHora12(c.hora) : ""}: ${c.titulo}.` +
+    (negocio.telefono ? ` Cualquier cambio, escríbanos al ${negocio.telefono}.` : "");
+}
+
+function Agenda({ agenda, setAgenda, clientes, negocio }) {
+  const [filtro, setFiltro] = useState("hoy");
+  const [open, setOpen] = useState(false);
+  const [editId, setEditId] = useState(null);
+  const FORM_VACIO = { clienteId: "", clienteNombre: "", telefono: "", titulo: "", detalle: "", fecha: "", hora: "" };
+  const [form, setForm] = useState(FORM_VACIO);
+  const [intentado, setIntentado] = useState(false);
+  const hoy = hoyLocal();
+  const manana = sumarDiasAg(hoy, 1);
+  const finSemana = sumarDiasAg(hoy, 6);
+
+  const lista = agenda
+    .filter((c) => {
+      if (filtro === "hoy") return c.fecha === hoy;
+      if (filtro === "manana") return c.fecha === manana;
+      if (filtro === "semana") return c.fecha >= hoy && c.fecha <= finSemana;
+      if (filtro === "pendientes") return c.estado !== "Cumplido";
+      if (filtro === "cumplidos") return c.estado === "Cumplido";
+      return true;
+    })
+    .sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")) || String(a.hora || "99:99").localeCompare(String(b.hora || "99:99")));
+
+  const FILTROS = [["hoy", "Hoy"], ["manana", "Mañana"], ["semana", "Esta semana"], ["pendientes", "Pendientes"], ["cumplidos", "Cumplidos"], ["todos", "Todos"]];
+
+  function abrirNuevo() {
+    setEditId(null);
+    setForm({ ...FORM_VACIO, fecha: hoy });
+    setIntentado(false);
+    setOpen(true);
+  }
+  function abrirEditar(c) {
+    setEditId(c.id);
+    setForm({ clienteId: c.clienteId || "", clienteNombre: c.clienteNombre || "", telefono: c.telefono || "", titulo: c.titulo || "", detalle: c.detalle || "", fecha: c.fecha || hoy, hora: c.hora || "" });
+    setIntentado(false);
+    setOpen(true);
+  }
+  function elegirCliente(id) {
+    const cl = clientes.find((x) => x.id === id);
+    if (!cl) return;
+    setForm((f) => ({ ...f, clienteId: cl.id, clienteNombre: cl.nombre || "", telefono: cl.telefono || "" }));
+  }
+  function guardar() {
+    setIntentado(true);
+    if (!form.clienteNombre.trim() || !form.titulo.trim() || !form.fecha) return;
+    const datos = {
+      clienteId: form.clienteId || null, clienteNombre: form.clienteNombre.trim(), telefono: form.telefono.trim(),
+      titulo: form.titulo.trim(), detalle: form.detalle.trim(), fecha: form.fecha, hora: form.hora || "",
+    };
+    if (editId) setAgenda(agenda.map((c) => (c.id === editId ? { ...c, ...datos } : c)));
+    else setAgenda([...agenda, { id: uid(), ...datos, estado: "Pendiente" }]);
+    setOpen(false);
+  }
+  function marcar(c) {
+    setAgenda(agenda.map((x) => (x.id === c.id ? { ...x, estado: x.estado === "Cumplido" ? "Pendiente" : "Cumplido" } : x)));
+  }
+  function eliminar(c) {
+    if (window.confirm("¿Eliminar este compromiso?\n\n" + c.titulo + " · " + c.clienteNombre)) setAgenda(agenda.filter((x) => x.id !== c.id));
+  }
+
+  return (
+    <div>
+      <div className="hw-header">
+        <div><div className="hw-title">Agenda</div><div className="hw-sub">Compromisos con clientes · {agenda.filter((c) => c.estado !== "Cumplido").length} pendientes</div></div>
+        <button className="hw-btn" onClick={abrirNuevo}><Plus size={15} /> Nuevo compromiso</button>
+      </div>
+
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+        {FILTROS.map(([id, txt]) => (
+          <button key={id} className={"hw-btn small " + (filtro === id ? "" : "ghost")} onClick={() => setFiltro(id)}>{txt}</button>
+        ))}
+      </div>
+
+      <div className="hw-panel">
+        <table className="hw-table">
+          <thead><tr><th>Fecha y hora</th><th>Compromiso</th><th>Cliente</th><th>Estado</th><th></th></tr></thead>
+          <tbody>
+            {lista.map((c) => {
+              const atrasado = c.estado !== "Cumplido" && c.fecha < hoy;
+              return (
+                <tr key={c.id}>
+                  <td style={{ whiteSpace: "nowrap" }}>
+                    <b>{c.hora ? fmtHora12(c.hora) : "Sin hora"}</b>
+                    <div className="hw-quick-meta">{c.fecha === hoy ? "Hoy" : c.fecha === manana ? "Mañana" : fmtFecha(c.fecha)}</div>
+                  </td>
+                  <td>{c.titulo}{c.detalle && <div className="hw-quick-meta">{c.detalle}</div>}</td>
+                  <td>{c.clienteNombre}<div className="hw-quick-meta">{c.telefono || "Sin teléfono"}</div></td>
+                  <td><EstadoBadge estado={c.estado || "Pendiente"} />{atrasado && <span className="hw-badge red" style={{ marginLeft: 6 }}>Atrasado</span>}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>
+                    <button className="hw-btn soft-green small" onClick={() => enviarWhatsApp(c.telefono, mensajeAgenda(c, negocio))}><MessageCircle size={13} /> WhatsApp</button>{" "}
+                    <button className="hw-btn ghost small" onClick={() => marcar(c)}>{c.estado === "Cumplido" ? "Reabrir" : "Cumplido"}</button>{" "}
+                    <button className="hw-btn soft-blue small" onClick={() => abrirEditar(c)}>Editar</button>{" "}
+                    <button className="hw-btn soft-red small" onClick={() => eliminar(c)}>Eliminar</button>
+                  </td>
+                </tr>
+              );
+            })}
+            {lista.length === 0 && <tr><td colSpan={5} className="hw-empty">No hay compromisos en esta vista</td></tr>}
+          </tbody>
+        </table>
+      </div>
+
+      {open && (
+        <div className="hw-modal-overlay">
+          <div className="hw-modal pro" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
+            <div className="hw-modal-head"><div className="hw-modal-title"><Clock size={20} /> {editId ? "Editar compromiso" : "Nuevo compromiso"}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
+            <div className="hw-pro-body">
+              <div className="hw-sec"><div className="hw-sec-title"><Users size={14} /> Cliente</div><div className="hw-sec-body">
+                <FieldRow label="Buscar cliente registrado (opcional)"><SelectorCliente clientes={clientes} value={form.clienteId} onChange={elegirCliente} /></FieldRow>
+                <FieldRow label="Nombre del cliente *"><input className={"hw-input" + (intentado && !form.clienteNombre.trim() ? " hw-falta" : "")} value={form.clienteNombre} onChange={(e) => setForm({ ...form, clienteNombre: e.target.value })} /></FieldRow>
+                <FieldRow label="Teléfono (para WhatsApp)"><input className="hw-input" inputMode="tel" placeholder="809-000-0000" value={form.telefono} onChange={(e) => setForm({ ...form, telefono: e.target.value })} /></FieldRow>
+              </div></div>
+              <div className="hw-sec"><div className="hw-sec-title"><ClipboardList size={14} /> Compromiso</div><div className="hw-sec-body">
+                <FieldRow label="¿Qué se acordó? *"><input className={"hw-input" + (intentado && !form.titulo.trim() ? " hw-falta" : "")} placeholder="Ej. Instalación de cámaras, visita técnica, entrega de cotización..." value={form.titulo} onChange={(e) => setForm({ ...form, titulo: e.target.value })} /></FieldRow>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <FieldRow label="Fecha *"><input className={"hw-input" + (intentado && !form.fecha ? " hw-falta" : "")} type="date" value={form.fecha} onChange={(e) => setForm({ ...form, fecha: e.target.value })} /></FieldRow>
+                  <FieldRow label="Hora"><HoraAMPM value={form.hora} onChange={(v) => setForm({ ...form, hora: v })} /></FieldRow>
+                </div>
+                <FieldRow label="Detalle / dirección (opcional)"><textarea className="hw-input" rows={2} value={form.detalle} onChange={(e) => setForm({ ...form, detalle: e.target.value })} /></FieldRow>
+              </div></div>
+              <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={guardar}>{editId ? "Guardar cambios" : "Guardar compromiso"}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
