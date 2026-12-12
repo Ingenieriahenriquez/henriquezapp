@@ -1585,7 +1585,7 @@ function Panel({ session }) {
         .hw-paper-line{border-top:1px dashed #B9BDC7;margin:8px 0;}
         .hw-paper-table td{padding:3px 0;font-size:11px;vertical-align:top;}
         .hw-paper-total-row{display:flex;justify-content:space-between;font-size:11.5px;padding:2px 0;}
-        .hw-paper-total-row.grand{font-weight:700;font-size:13px;border-top:1px solid #ccc;margin-top:4px;padding-top:5px;}
+        .hw-paper-total-row.grand{font-weight:700;font-size:13px;background:#111;color:#fff;border-radius:8px;margin-top:6px;padding:7px 10px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 
         #hw-print-target{position:absolute;left:-10000px;top:0;pointer-events:none;}
         .hwp-page{width:190mm;box-sizing:border-box;padding:8mm 7mm;font-family:'Inter',system-ui,sans-serif;font-size:12.5px;color:#151A24;background-color:#ffffff;background-image:repeating-linear-gradient(45deg, rgba(16,24,39,0.045) 0, rgba(16,24,39,0.045) 1px, transparent 1px, transparent 15px),repeating-linear-gradient(-45deg, rgba(224,121,28,0.035) 0, rgba(224,121,28,0.035) 1px, transparent 1px, transparent 15px);-webkit-print-color-adjust:exact;print-color-adjust:exact;}
@@ -1614,7 +1614,7 @@ function Panel({ session }) {
         .hwp-notes{font-size:11.5px;color:#374151;}
         .hwp-totals{min-width:210px;background:#fff;border:1.5px solid #101827;border-radius:8px;padding:8px 14px;}
         .hwp-total-row{display:flex;justify-content:space-between;font-size:12.5px;padding:2px 0;}
-        .hwp-total-row.grand{font-weight:700;font-size:15.5px;border-top:1.5px solid #101827;margin-top:4px;padding-top:6px;color:#101827;}
+        .hwp-total-row.grand{font-weight:700;font-size:15.5px;background:#111;color:#fff;border-radius:8px;margin-top:6px;padding:8px 10px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
         .hwp-footer{border-top:1px dashed #B9BDC7;padding-top:10px;page-break-inside:avoid;}
         .hwp-thanks-line{text-align:center;font-style:italic;color:#6B7280;font-size:12.5px;}
         .hwp-footer-row{display:flex;gap:14px;align-items:center;margin-top:8px;}
@@ -2254,7 +2254,7 @@ function Clientes({ clientes, setClientes, facturas }) {
       </div>
 
       {open && (
-        <div className="hw-modal-overlay" onClick={cerrarModal}>
+        <div className="hw-modal-overlay">
           <div className="hw-modal pro" onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">{editId ? "Editar cliente" : "Nuevo cliente"}</div><button className="hw-close" onClick={cerrarModal}><X size={18} /></button></div>
             <div className="hw-pro-body">
@@ -2465,7 +2465,7 @@ function ItemsEditor({ items, setItems, productos, setProductos }) {
       <button className="hw-btn ghost small" onClick={addItem}><Plus size={13} /> Agregar línea</button>
 
       {nuevoIdx !== null && (
-        <div className="hw-modal-overlay" onClick={() => setNuevoIdx(null)}>
+        <div className="hw-modal-overlay">
           <div className="hw-modal" style={{ maxWidth: 380 }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head">
               <div className="hw-modal-title">Nuevo producto rápido</div>
@@ -2867,7 +2867,9 @@ function PrintPreview({ doc, onClose, negocio, productos = [] }) {
   const notaImp = esFactura ? String(doc.notaImportante || "").trim() : "";
   const notaBoxStyle = { border: "1.5px solid #E0791C", borderRadius: 8, padding: "7px 10px", margin: "8px 0", fontSize: "inherit", lineHeight: 1.45, whiteSpace: "pre-wrap", textAlign: "left", color: "#374151" };
   const notaTitStyle = { color: "#E0791C", fontWeight: 800, fontSize: "1.1em" };
-  const avanceBoxStyle = { border: "1.5px solid #E0791C", borderRadius: 8, padding: "6px 10px", margin: "6px 0", fontWeight: 700, color: "#101827" };
+  const colorExacto = { WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" };
+  const avanceBoxStyle = { background: "#D9600A", color: "#fff", borderRadius: 8, padding: "7px 10px", margin: "6px 0", fontWeight: 700, gap: 10, ...colorExacto };
+  const saldoBoxStyle = { background: "#C62828", color: "#fff", borderRadius: 8, padding: "7px 10px", margin: "6px 0", fontWeight: 700, gap: 10, ...colorExacto };
   function caracteristicasDe(nombre) {
     const p = productos.find((p) => p.nombre === nombre);
     return (p && p.caracteristicas && p.caracteristicas.trim()) || "";
@@ -2932,7 +2934,7 @@ function PrintPreview({ doc, onClose, negocio, productos = [] }) {
               <div className="hw-paper-total-row"><span>Subtotal</span><span>{money(totals.sub)}</span></div>
               <div className="hw-paper-total-row"><span>{doc.aplicaItbis === false ? "ITBIS (exento)" : "ITBIS (18%)"}</span><span>{money(totals.itbis)}</span></div>
               <div className="hw-paper-total-row grand"><span>Total</span><span>{money(totals.total)}</span></div>
-              {conAvance && (<><div className="hw-paper-total-row" style={avanceBoxStyle}><span>{avanceLabel} ({avancePctTxt}%)</span><span>{money(doc.avance)}</span></div><div className="hw-paper-total-row" style={{ fontWeight: 700 }}><span>Saldo pendiente</span><span>{money(doc.saldoPendiente)}</span></div></>)}
+              {conAvance && (<><div className="hw-paper-total-row" style={avanceBoxStyle}><span>{avanceLabel} ({avancePctTxt}%)</span><span>{money(doc.avance)}</span></div><div className="hw-paper-total-row" style={saldoBoxStyle}><span>Saldo pendiente</span><span>{money(doc.saldoPendiente)}</span></div></>)}
               {tasaUsd > 0 && (
                 <>
                   <div className="hw-paper-total-row" style={{ marginTop: 6, fontSize: 10.5, color: "#6B7280" }}><span>Equivalente en US$ (tasa RD$ {tasaUsd.toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span><span></span></div>
@@ -2991,7 +2993,7 @@ function PrintPreview({ doc, onClose, negocio, productos = [] }) {
               <div className="hw-paper-total-row"><span>Subtotal</span><span>{money(totals.sub)}</span></div>
               <div className="hw-paper-total-row"><span>{doc.aplicaItbis === false ? "ITBIS (exento)" : "ITBIS"}</span><span>{money(totals.itbis)}</span></div>
               <div className="hw-paper-total-row grand"><span>TOTAL</span><span>{money(totals.total)}</span></div>
-              {conAvance && (<><div className="hw-paper-total-row" style={avanceBoxStyle}><span>{avanceLabel} ({avancePctTxt}%)</span><span>{money(doc.avance)}</span></div><div className="hw-paper-total-row" style={{ fontWeight: 700 }}><span>Saldo pendiente</span><span>{money(doc.saldoPendiente)}</span></div></>)}
+              {conAvance && (<><div className="hw-paper-total-row" style={avanceBoxStyle}><span>{avanceLabel} ({avancePctTxt}%)</span><span>{money(doc.avance)}</span></div><div className="hw-paper-total-row" style={saldoBoxStyle}><span>Saldo pendiente</span><span>{money(doc.saldoPendiente)}</span></div></>)}
               {tasaUsd > 0 && (
                 <>
                   <div className="hw-paper-total-row" style={{ marginTop: 6, fontSize: 10.5, color: "#6B7280" }}><span>Equivalente en US$ (tasa RD$ {tasaUsd.toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span><span></span></div>
@@ -3071,7 +3073,7 @@ function PrintPreview({ doc, onClose, negocio, productos = [] }) {
                     <div className="hwp-total-row"><span>Subtotal</span><span>{money(totals.sub)}</span></div>
                     <div className="hwp-total-row"><span>{doc.aplicaItbis === false ? "ITBIS (exento)" : "ITBIS (18%)"}</span><span>{money(totals.itbis)}</span></div>
                     <div className="hwp-total-row grand"><span>Total</span><span>{money(totals.total)}</span></div>
-              {conAvance && (<><div className="hwp-total-row" style={avanceBoxStyle}><span>{avanceLabel} ({avancePctTxt}%)</span><span>{money(doc.avance)}</span></div><div className="hwp-total-row" style={{ fontWeight: 700 }}><span>Saldo pendiente</span><span>{money(doc.saldoPendiente)}</span></div></>)}
+              {conAvance && (<><div className="hwp-total-row" style={avanceBoxStyle}><span>{avanceLabel} ({avancePctTxt}%)</span><span>{money(doc.avance)}</span></div><div className="hwp-total-row" style={saldoBoxStyle}><span>Saldo pendiente</span><span>{money(doc.saldoPendiente)}</span></div></>)}
                     {tasaUsd > 0 && (
                 <>
                   <div className="hwp-total-row" style={{ marginTop: 6, fontSize: 10.5, color: "#6B7280" }}><span>Equivalente en US$ (tasa RD$ {tasaUsd.toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span><span></span></div>
@@ -3481,7 +3483,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
       </div>
 
       {open && (
-        <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
+        <div className="hw-modal-overlay">
           <div className="hw-modal pro" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title"><FileText size={20} /> {editingId ? "Editar factura " + facturas.find((f) => f.id === editingId)?.ncf : <>Nueva factura · próximo NCF <span className="hw-mono">{nextNcf(facturas)}</span></>}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
             <div className="hw-pro-body">
@@ -3750,7 +3752,7 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
       </div>
 
       {open && (
-        <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
+        <div className="hw-modal-overlay">
           <div className="hw-modal pro" onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">{editingId ? "Editar cotización " + cotizaciones.find((c) => c.id === editingId)?.numero : "Nueva cotización · " + nextCot(cotizaciones)}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
             <div className="hw-pro-body">
@@ -3900,7 +3902,7 @@ function RecepcionEquipos({ recepciones, setRecepciones, clientes }) {
       </div>
 
       {open && (
-        <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
+        <div className="hw-modal-overlay">
           <div className="hw-modal pro" onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">Recibir equipo · {nextRec(recepciones)}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
             <div className="hw-pro-body">
@@ -4009,7 +4011,7 @@ function OrdenesTrabajo({ ordenes, setOrdenes, clientes }) {
       </div>
 
       {open && (
-        <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
+        <div className="hw-modal-overlay">
           <div className="hw-modal pro" onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">Nueva orden · {nextOt(ordenes)}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
             <div className="hw-pro-body">
@@ -4168,7 +4170,7 @@ function Caja({ sesiones, setSesiones, movimientos, setMovimientos, facturas, mi
       </div>
 
       {cerrando && (
-        <div className="hw-modal-overlay" onClick={() => setCerrando(false)}>
+        <div className="hw-modal-overlay">
           <div className="hw-modal" style={{ maxWidth: 360 }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">Cerrar caja</div><button className="hw-close" onClick={() => setCerrando(false)}><X size={18} /></button></div>
             <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 10 }}>Efectivo esperado: <b>{money(esperado)}</b></div>
@@ -4419,7 +4421,7 @@ function Bancos({ cuentas, setCuentas, movimientos, setMovimientos }) {
       )}
 
       {openCuenta && (
-        <div className="hw-modal-overlay" onClick={() => setOpenCuenta(false)}>
+        <div className="hw-modal-overlay">
           <div className="hw-modal pro" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">Nueva cuenta bancaria</div><button className="hw-close" onClick={() => setOpenCuenta(false)}><X size={18} /></button></div>
             <div className="hw-pro-body">
@@ -4602,7 +4604,7 @@ function Inventario({ productos, setProductos }) {
       </div>
 
       {open && (
-        <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
+        <div className="hw-modal-overlay">
           <div className="hw-modal pro" style={{ maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title"><Package size={20} /> {editingId ? "Editar producto" : "Nuevo producto"}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
             <div className="hw-pro-body">
@@ -4958,7 +4960,7 @@ function Compras({ compras, setCompras, productos, setProductos }) {
       </div>
 
       {open && (
-        <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
+        <div className="hw-modal-overlay">
           <div className="hw-modal pro" style={{ maxWidth: 680, maxHeight: "92vh" }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title"><ShoppingCart size={20} /> Nueva compra a suplidor</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
             <div className="hw-pro-body">
@@ -5388,7 +5390,7 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
       </div>
 
       {open && (
-        <div className="hw-modal-overlay" onClick={() => setOpen(false)}>
+        <div className="hw-modal-overlay">
           <div className="hw-modal pro" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">{editingId ? "Editar gasto" : "Nuevo gasto"}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
             <div className="hw-pro-body">
@@ -6945,7 +6947,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
 
       {/* ===== Formulario de empleado ===== */}
       {openEmp && (
-        <div className="hw-modal-overlay" onClick={() => setOpenEmp(false)}>
+        <div className="hw-modal-overlay">
           <div className="hw-modal pro" style={{ width: "min(1180px, 96vw)", maxWidth: "96vw", maxHeight: "94vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">{editEmpId ? "Editar empleado" : "Nuevo empleado"}</div><button className="hw-close" onClick={() => setOpenEmp(false)}><X size={18} /></button></div>
             <div className="hw-pro-body">
@@ -7130,7 +7132,7 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
 
       {/* ===== Formulario de pago ===== */}
       {openPago && (
-        <div className="hw-modal-overlay" onClick={() => setOpenPago(false)}>
+        <div className="hw-modal-overlay">
           <div className="hw-modal pro" style={{ maxWidth: 640, maxHeight: "94vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title">{editPagoId ? "Editar pago" : "Registrar pago de nómina"}</div><button className="hw-close" onClick={() => setOpenPago(false)}><X size={18} /></button></div>
             <div className="hw-pro-body">
