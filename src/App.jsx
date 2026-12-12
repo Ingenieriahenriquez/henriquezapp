@@ -1580,6 +1580,7 @@ function Panel({ session }) {
         .hw-print-tab.active{border-color:var(--accent);color:var(--accent2);background:var(--accent-soft);}
         .hw-paper-wrap{background:#EAEBEF;border-radius:10px;padding:14px;display:flex;justify-content:center;align-items:flex-start;max-height:70vh;overflow-y:auto;}
         .hw-paper-carta{background:#fff;width:100%;max-width:380px;padding:22px 20px;font-size:11.5px;box-shadow:0 4px 16px rgba(16,24,39,0.12);}
+        .hw-paper-ticket .hw-paper-total-row.grand{background:#fff;color:#000;border:1.5px solid #000;border-radius:6px;margin-top:6px;padding:4px 6px;}
         .hw-paper-ticket{background:#fff;width:220px;padding:14px 12px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;box-shadow:0 4px 16px rgba(16,24,39,0.12);}
         .hw-paper-h1{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:14px;}
         .hw-paper-line{border-top:1px dashed #B9BDC7;margin:8px 0;}
@@ -1627,7 +1628,7 @@ function Panel({ session }) {
         .hwp-ticket .hwp-t-h1{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:15px;text-align:center;}
         .hwp-ticket .hwp-t-line{border-top:1px dashed #B9BDC7;margin:7px 0;}
         .hwp-ticket .hwp-t-total{display:flex;justify-content:space-between;font-size:11.5px;padding:2px 0;}
-        .hwp-ticket .hwp-t-total.grand{font-weight:700;font-size:13.5px;border-top:1px solid #101827;margin-top:4px;padding-top:5px;}
+        .hwp-ticket .hwp-t-total.grand,.hwp-ticket .hwp-t-total.caja{font-weight:700;font-size:13.5px;border:1.5px solid #101827;border-radius:5px;margin:5px 0;padding:3px 6px;}
 
         @media (max-width: 1440px) {
           .hw-main{padding:20px 22px;}
@@ -1771,7 +1772,8 @@ function Panel({ session }) {
           .hwp-ticket .hwp-t-h1 { font-size: 17px !important; font-weight: 800 !important; }
           .hwp-ticket .hwp-t-line { border-top: 1px dashed #000 !important; }
           .hwp-ticket .hwp-t-total { font-size: 12.5px !important; }
-          .hwp-ticket .hwp-t-total.grand { font-size: 15px !important; font-weight: 800 !important; border-top: 2px solid #000 !important; }
+          .hwp-ticket .hwp-t-total.grand { font-size: 15px !important; font-weight: 800 !important; border: 2px solid #000 !important; border-radius: 4px !important; margin: 5px 0 !important; padding: 3px 5px !important; }
+          .hwp-ticket .hwp-t-total.caja { font-size: 13px !important; border: 2px solid #000 !important; border-radius: 4px !important; margin: 5px 0 !important; padding: 3px 5px !important; }
           .hwp-ticket .hwp-t-warranty { font-size: 10.5px !important; line-height: 1.35 !important; border-top: 1px dashed #000 !important; }
           .hwp-ticket .hwp-t-total span:last-child { white-space: nowrap; flex-shrink: 0; margin-left: 6px; }
           .hwp-ticket .hw-logo-termico { display: block !important; width: auto !important; height: auto !important; max-width: 62mm !important; max-height: 30mm !important; margin: 0 auto 2mm !important; }
@@ -2994,7 +2996,7 @@ function PrintPreview({ doc, onClose, negocio, productos = [] }) {
               <div className="hw-paper-total-row"><span>Subtotal</span><span>{money(totals.sub)}</span></div>
               <div className="hw-paper-total-row"><span>{doc.aplicaItbis === false ? "ITBIS (exento)" : "ITBIS"}</span><span>{money(totals.itbis)}</span></div>
               <div className="hw-paper-total-row grand"><span>TOTAL</span><span>{money(totals.total)}</span></div>
-              {conAvance && (<><div className="hw-paper-total-row" style={avanceBoxStyle}><span>{avanceLabel} ({avancePctTxt}%)</span><span>{money(doc.avance)}</span></div><div className="hw-paper-total-row" style={saldoBoxStyle}><span>Saldo pendiente</span><span>{money(doc.saldoPendiente)}</span></div></>)}
+              {conAvance && (<><div className="hw-paper-total-row" style={{ fontWeight: 700, gap: 6 }}><span>{avanceLabel} ({avancePctTxt}%)</span><span>{money(doc.avance)}</span></div><div className="hw-paper-total-row" style={{ fontWeight: 700, gap: 6, border: "1.5px solid #000", borderRadius: 6, padding: "4px 6px", margin: "6px 0" }}><span>Saldo pendiente</span><span>{money(doc.saldoPendiente)}</span></div></>)}
               {tasaUsd > 0 && (
                 <>
                   <div className="hw-paper-total-row" style={{ marginTop: 6, fontSize: 10.5, color: "#6B7280" }}><span>Equivalente en US$ (tasa RD$ {tasaUsd.toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span><span></span></div>
@@ -3139,7 +3141,7 @@ function PrintPreview({ doc, onClose, negocio, productos = [] }) {
                 <div className="hwp-t-total"><span>Subtotal</span><span>{money(totals.sub)}</span></div>
                 <div className="hwp-t-total"><span>{doc.aplicaItbis === false ? "ITBIS (exento)" : "ITBIS"}</span><span>{money(totals.itbis)}</span></div>
                 <div className="hwp-t-total grand"><span>TOTAL</span><span>{money(totals.total)}</span></div>
-              {conAvance && (<><div className="hwp-t-total"><span>{avanceLabel}</span><span>{money(doc.avance)}</span></div><div className="hwp-t-total" style={{ fontWeight: 700 }}><span>Saldo pendiente</span><span>{money(doc.saldoPendiente)}</span></div></>)}
+              {conAvance && (<><div className="hwp-t-total"><span>{avanceLabel}</span><span>{money(doc.avance)}</span></div><div className="hwp-t-total caja"><span>Saldo pendiente</span><span>{money(doc.saldoPendiente)}</span></div></>)}
                 {tasaUsd > 0 && (
                 <>
                   <div className="hwp-t-total" style={{ marginTop: 6, fontSize: 10.5, color: "#6B7280" }}><span>Equivalente en US$ (tasa RD$ {tasaUsd.toLocaleString("es-DO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span><span></span></div>
