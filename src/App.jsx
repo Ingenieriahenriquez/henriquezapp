@@ -2869,6 +2869,7 @@ function PrintPreview({ doc, onClose, negocio, productos = [] }) {
   const notaTitStyle = { color: "#E0791C", fontWeight: 800, fontSize: "1.1em" };
   const colorExacto = { WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" };
   const avanceBoxStyle = { background: "#D9600A", color: "#fff", borderRadius: 8, padding: "7px 10px", margin: "6px 0", fontWeight: 700, gap: 10, ...colorExacto };
+  const cajaUsdStyle = { border: "1.5px solid #E0791C", borderRadius: 8, padding: "6px 10px", margin: "8px 0" };
   const saldoBoxStyle = { background: "#C62828", color: "#fff", borderRadius: 8, padding: "7px 10px", margin: "6px 0", fontWeight: 700, gap: 10, ...colorExacto };
   function caracteristicasDe(nombre) {
     const p = productos.find((p) => p.nombre === nombre);
@@ -2941,12 +2942,12 @@ function PrintPreview({ doc, onClose, negocio, productos = [] }) {
                   <div className="hw-paper-total-row"><span>Subtotal US$</span><span>{moneyUsd(totals.sub, tasaUsd)}</span></div>
                   <div className="hw-paper-total-row"><span>ITBIS US$</span><span>{moneyUsd(totals.itbis, tasaUsd)}</span></div>
                   <div className="hw-paper-total-row grand"><span>Total US$</span><span>{moneyUsd(totals.total, tasaUsd)}</span></div>
-                  {conAvance && (<><div className="hw-paper-total-row"><span>Avance US$</span><span>{moneyUsd(doc.avance, tasaUsd)}</span></div><div className="hw-paper-total-row"><span>Saldo pendiente US$</span><span>{moneyUsd(doc.saldoPendiente, tasaUsd)}</span></div></>)}
+                  {conAvance && esFactura && (<div style={cajaUsdStyle}><><div className="hw-paper-total-row"><span>Avance US$</span><span>{moneyUsd(doc.avance, tasaUsd)}</span></div><div className="hw-paper-total-row"><span>Saldo pendiente US$</span><span>{moneyUsd(doc.saldoPendiente, tasaUsd)}</span></div></></div>)}
                 </>
               )}
               {esFactura && doc.metodo && <div style={{ marginTop: 6 }}>Método de pago: {doc.metodo}</div>}
               {notaImp && <div style={notaBoxStyle}><span style={notaTitStyle}>Nota importante:</span> {notaImp}</div>}
-              {!esFactura && <div style={{ marginTop: 6 }}>Validez de la cotización: 15 días</div>}
+              {!esFactura && (<div style={cajaUsdStyle}>{tasaUsd > 0 && conAvance && <><div className="hw-paper-total-row"><span>Avance US$</span><span>{moneyUsd(doc.avance, tasaUsd)}</span></div><div className="hw-paper-total-row"><span>Saldo pendiente US$</span><span>{moneyUsd(doc.saldoPendiente, tasaUsd)}</span></div></>}<div style={{ marginTop: tasaUsd > 0 && conAvance ? 4 : 0 }}>Validez de la cotización: 15 días</div></div>)}
               <div className="hw-paper-line" />
               <div style={{ textAlign: "center", color: "#777" }}>¡Gracias por su preferencia!</div>
               <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 8 }}>
@@ -3080,7 +3081,7 @@ function PrintPreview({ doc, onClose, negocio, productos = [] }) {
                   <div className="hwp-total-row"><span>Subtotal US$</span><span>{moneyUsd(totals.sub, tasaUsd)}</span></div>
                   <div className="hwp-total-row"><span>ITBIS US$</span><span>{moneyUsd(totals.itbis, tasaUsd)}</span></div>
                   <div className="hwp-total-row grand"><span>Total US$</span><span>{moneyUsd(totals.total, tasaUsd)}</span></div>
-                  {conAvance && (<><div className="hwp-total-row"><span>Avance US$</span><span>{moneyUsd(doc.avance, tasaUsd)}</span></div><div className="hwp-total-row"><span>Saldo pendiente US$</span><span>{moneyUsd(doc.saldoPendiente, tasaUsd)}</span></div></>)}
+                  {conAvance && (<div style={cajaUsdStyle}><><div className="hwp-total-row"><span>Avance US$</span><span>{moneyUsd(doc.avance, tasaUsd)}</span></div><div className="hwp-total-row"><span>Saldo pendiente US$</span><span>{moneyUsd(doc.saldoPendiente, tasaUsd)}</span></div></></div>)}
                 </>
               )}
                   </div>
