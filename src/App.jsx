@@ -3500,7 +3500,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
           </div>
           {filtroCorte !== "todos" && <button className="hw-btn ghost small" onClick={() => setFiltroCorte("todos")}>Ver todas</button>}
         </div>
-        <div className="hw-search" style={{ margin: "6px 14px 10px" }}>
+        <div className="hw-search" style={{ width: "calc(100% - 28px)", maxWidth: 620, margin: "6px 14px 10px" }}>
           <Search size={14} color="var(--muted)" />
           <input placeholder="Buscar factura por número (NCF) o cliente..." value={busqFact} onChange={(e) => setBusqFact(e.target.value)} />
           {busqFact && <button className="hw-btn ghost small" onClick={() => setBusqFact("")}>Limpiar</button>}
@@ -3776,7 +3776,7 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
       </div>
 
       <div className="hw-panel">
-        <div className="hw-search" style={{ margin: "12px 14px 10px" }}>
+        <div className="hw-search" style={{ width: "calc(100% - 28px)", maxWidth: 620, margin: "12px 14px 10px" }}>
           <Search size={14} color="var(--muted)" />
           <input placeholder="Buscar cotización por número o cliente..." value={busqCot} onChange={(e) => setBusqCot(e.target.value)} />
           {busqCot && <button className="hw-btn ghost small" onClick={() => setBusqCot("")}>Limpiar</button>}
@@ -5132,15 +5132,15 @@ function Compras({ compras, setCompras, productos, setProductos }) {
       </div>
 
       <div className="hw-panel">
-        <div className="hw-search" style={{ margin: "12px 14px 10px" }}>
+        <div className="hw-search" style={{ width: "calc(100% - 28px)", maxWidth: 620, margin: "12px 14px 10px" }}>
           <Search size={14} color="var(--muted)" />
-          <input placeholder="Buscar compra por número de factura/recibo, e-NCF o suplidor..." value={busqCompra} onChange={(e) => setBusqCompra(e.target.value)} />
+          <input placeholder="Buscar por factura, e-NCF, RNC o suplidor..." value={busqCompra} onChange={(e) => setBusqCompra(e.target.value)} />
           {busqCompra && <button className="hw-btn ghost small" onClick={() => setBusqCompra("")}>Limpiar</button>}
         </div>
         <table className="hw-table hw-t-compras">
           <thead><tr><th>Fecha compra</th><th>Vence</th><th>Suplidor</th><th>Condiciones</th><th>Factura/recibo</th><th>Productos</th><th>Total</th></tr></thead>
           <tbody>
-            {[...compras].filter((c) => coincideBusqueda(`${c.facturaSuplidor || ""} ${c.encf || ""} ${c.suplidor || ""} ${c.rncSuplidor || ""}`, busqCompra)).sort((a, b) => (b.creadoEn || "").localeCompare(a.creadoEn || "")).map((c) => (
+            {[...compras].filter((c) => coincideBusqueda(`${c.facturaSuplidor || ""} ${c.encf || ""} ${c.suplidor || ""} ${c.rncSuplidor || ""} ${c.vendedor || ""}`, busqCompra)).sort((a, b) => (b.creadoEn || "").localeCompare(a.creadoEn || "")).map((c) => (
               <tr key={c.id}>
                 <td>{fmtFecha(c.fecha)}</td>
                 <td>{c.fechaVencimiento ? fmtFecha(c.fechaVencimiento) : "—"}</td>
@@ -5170,7 +5170,7 @@ function Compras({ compras, setCompras, productos, setProductos }) {
               </tr>
             ))}
             {compras.length === 0 && <tr><td colSpan={7} className="hw-empty">Aún no has registrado ninguna compra</td></tr>}
-            {compras.length > 0 && busqCompra && !compras.some((c) => coincideBusqueda(`${c.facturaSuplidor || ""} ${c.encf || ""} ${c.suplidor || ""} ${c.rncSuplidor || ""}`, busqCompra)) && <tr><td colSpan={7} className="hw-empty">No se encontró ninguna compra con ese número o suplidor</td></tr>}
+            {compras.length > 0 && busqCompra && !compras.some((c) => coincideBusqueda(`${c.facturaSuplidor || ""} ${c.encf || ""} ${c.suplidor || ""} ${c.rncSuplidor || ""} ${c.vendedor || ""}`, busqCompra)) && <tr><td colSpan={7} className="hw-empty">No se encontró ninguna compra con ese número o suplidor</td></tr>}
           </tbody>
         </table>
       </div>
