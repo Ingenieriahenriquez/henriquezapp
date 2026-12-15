@@ -4954,6 +4954,7 @@ function CompraItemsEditor({ items, setItems, productos }) {
 }
 
 function Compras({ compras, setCompras, productos, setProductos }) {
+  const [busqCompra, setBusqCompra] = useState("");
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [suplidor, setSuplidor] = useState("");
@@ -5131,10 +5132,15 @@ function Compras({ compras, setCompras, productos, setProductos }) {
       </div>
 
       <div className="hw-panel">
+        <div className="hw-search" style={{ margin: "12px 14px 10px" }}>
+          <Search size={14} color="var(--muted)" />
+          <input placeholder="Buscar compra por número de factura/recibo, e-NCF o suplidor..." value={busqCompra} onChange={(e) => setBusqCompra(e.target.value)} />
+          {busqCompra && <button className="hw-btn ghost small" onClick={() => setBusqCompra("")}>Limpiar</button>}
+        </div>
         <table className="hw-table hw-t-compras">
           <thead><tr><th>Fecha compra</th><th>Vence</th><th>Suplidor</th><th>Condiciones</th><th>Factura/recibo</th><th>Productos</th><th>Total</th></tr></thead>
           <tbody>
-            {[...compras].sort((a, b) => (b.creadoEn || "").localeCompare(a.creadoEn || "")).map((c) => (
+            {[...compras].filter((c) => coincideBusqueda(`${c.facturaSuplidor || ""} ${c.encf || ""} ${c.suplidor || ""} ${c.rncSuplidor || ""}`, busqCompra)).sort((a, b) => (b.creadoEn || "").localeCompare(a.creadoEn || "")).map((c) => (
               <tr key={c.id}>
                 <td>{fmtFecha(c.fecha)}</td>
                 <td>{c.fechaVencimiento ? fmtFecha(c.fechaVencimiento) : "—"}</td>
@@ -5164,6 +5170,7 @@ function Compras({ compras, setCompras, productos, setProductos }) {
               </tr>
             ))}
             {compras.length === 0 && <tr><td colSpan={7} className="hw-empty">Aún no has registrado ninguna compra</td></tr>}
+            {compras.length > 0 && busqCompra && !compras.some((c) => coincideBusqueda(`${c.facturaSuplidor || ""} ${c.encf || ""} ${c.suplidor || ""} ${c.rncSuplidor || ""}`, busqCompra)) && <tr><td colSpan={7} className="hw-empty">No se encontró ninguna compra con ese número o suplidor</td></tr>}
           </tbody>
         </table>
       </div>
