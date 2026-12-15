@@ -3252,6 +3252,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
   const [ncfManualTexto, setNcfManualTexto] = useState("");
   const [items, setItems] = useState([{ nombre: "", cantidad: 1, precio: 0 }]);
   const [filtroCorte, setFiltroCorte] = useState("todos");
+  const [busqFact, setBusqFact] = useState("");
   const [avancePct, setAvancePct] = useState("80");
   const [avanceMontoManual, setAvanceMontoManual] = useState("");
   const [notaImportante, setNotaImportante] = useState("");
@@ -3447,7 +3448,8 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
   });
   const cortesFact = Object.values(cortesFactMap).sort((a, b) => b.key.localeCompare(a.key));
 
-  const facturasFiltradas = filtroCorte === "todos" ? facturas : facturas.filter((f) => obtenerPeriodoCorte(f.fecha)?.key === filtroCorte);
+  const facturasFiltradas = (filtroCorte === "todos" ? facturas : facturas.filter((f) => obtenerPeriodoCorte(f.fecha)?.key === filtroCorte))
+    .filter((f) => coincideBusqueda(`${f.ncf} ${f.ncf}${secuenciaCompacta(f.creadoEn)} ${f.clienteNombre}`, busqFact));
 
   return (
     <div>
@@ -3498,6 +3500,11 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
           </div>
           {filtroCorte !== "todos" && <button className="hw-btn ghost small" onClick={() => setFiltroCorte("todos")}>Ver todas</button>}
         </div>
+        <div className="hw-search" style={{ margin: "6px 14px 10px" }}>
+          <Search size={14} color="var(--muted)" />
+          <input placeholder="Buscar factura por número (NCF) o cliente..." value={busqFact} onChange={(e) => setBusqFact(e.target.value)} />
+          {busqFact && <button className="hw-btn ghost small" onClick={() => setBusqFact("")}>Limpiar</button>}
+        </div>
         <table className="hw-table hw-t-facturas">
           <thead><tr><th>NCF</th><th>Cliente</th><th>Fecha</th><th>Método</th><th>Total</th><th>Estado</th><th></th></tr></thead>
           <tbody>
@@ -3521,7 +3528,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
                 </tr>
               );
             })}
-            {facturasFiltradas.length === 0 && <tr><td colSpan={7} className="hw-empty">Sin facturas todavía</td></tr>}
+            {facturasFiltradas.length === 0 && <tr><td colSpan={7} className="hw-empty">{busqFact ? "No se encontró ninguna factura con ese número o cliente" : "Sin facturas todavía"}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -3655,6 +3662,12 @@ function nextCot(cotizaciones) {
   return "COT-" + String(max + 1).padStart(4, "0");
 }
 
+function coincideBusqueda(texto, consulta) {
+  const q = String(consulta || "").trim().toLowerCase();
+  if (!q) return true;
+  return String(texto || "").toLowerCase().includes(q);
+}
+
 function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setProductos, setFacturas, setTab, negocio, miEmail }) {
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -3664,6 +3677,7 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
   const [aplicaItbis, setAplicaItbis] = useState(true);
   const [conAvanceCot, setConAvanceCot] = useState(false);
   const [avancePctCot, setAvancePctCot] = useState("80");
+  const [busqCot, setBusqCot] = useState("");
   const totals = calcTotal(items.filter((i) => i.nombre), aplicaItbis);
   const [avanceMontoCot, setAvanceMontoCot] = useState("");
   const pctCotPorcentaje = Math.min(Math.max(Number(avancePctCot) || 0, 0), 99.99);
@@ -3762,10 +3776,15 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
       </div>
 
       <div className="hw-panel">
+        <div className="hw-search" style={{ margin: "12px 14px 10px" }}>
+          <Search size={14} color="var(--muted)" />
+          <input placeholder="Buscar cotización por número o cliente..." value={busqCot} onChange={(e) => setBusqCot(e.target.value)} />
+          {busqCot && <button className="hw-btn ghost small" onClick={() => setBusqCot("")}>Limpiar</button>}
+        </div>
         <table className="hw-table hw-t-cotizaciones">
           <thead><tr><th>No.</th><th>Cliente</th><th>Fecha</th><th>Total</th><th>Estado</th><th></th></tr></thead>
           <tbody>
-            {cotizaciones.slice().reverse().map((c) => {
+            {cotizaciones.filter((c) => coincideBusqueda(`${c.numero} ${c.numero}${secuenciaCompacta(c.creadoEn)} ${c.clienteNombre}`, busqCot)).reverse().map((c) => {
               const t = calcTotal(c.items, c.aplicaItbis);
               return (
                 <tr key={c.id}>
@@ -3791,6 +3810,7 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
               );
             })}
             {cotizaciones.length === 0 && <tr><td colSpan={6} className="hw-empty">Sin cotizaciones todavía</td></tr>}
+            {cotizaciones.length > 0 && busqCot && !cotizaciones.some((c) => coincideBusqueda(`${c.numero} ${c.numero}${secuenciaCompacta(c.creadoEn)} ${c.clienteNombre}`, busqCot)) && <tr><td colSpan={6} className="hw-empty">No se encontró ninguna cotización con ese número o cliente</td></tr>}
           </tbody>
         </table>
       </div>
