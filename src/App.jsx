@@ -5854,7 +5854,7 @@ function generarReciboNominaPDF(p, emp, negocio, registros = []) {
     linea(sab, `Pago de horas dobles del sábado${sab.length ? " (" + sab.map((r) => fmtFecha(r.fecha)).join(", ") + ")" : ""}`);
     linea(fer, "Pago de feriado trabajado");
     linea(otros, "Pago de día extra (domingo)");
-    if (pend > 0.004) fila("Bonos / comisiones", pend);
+    if (pend > 0.004) fila(String(p.fecha || "").slice(5, 7) === "12" ? "Doble sueldo / regalía diciembre" : "Bonos / comisiones", pend);
   }
   const totalGanado = num(p.totalGanado) || (num(p.sueldoBase) + num(p.adicionales));
   sep(); fila("Total ganado", totalGanado, false, true); y += 2;
@@ -7404,13 +7404,13 @@ function Nomina({ empleados, setEmpleados, pagosNomina, setPagosNomina, registro
                   )}
                 </>
               )}
-              <FieldRow label="Bonos / días extra / comisión (RD$)"><input className="hw-input" type="number" value={pBonos} onChange={(e) => setPBonos(e.target.value)} placeholder="0.00" /></FieldRow>
+              <FieldRow label={String(pFecha || "").slice(5, 7) === "12" ? "Doble sueldo / regalía diciembre / días extra (RD$)" : "Bonos / días extra / comisión (RD$)"}><input className="hw-input" type="number" value={pBonos} onChange={(e) => setPBonos(e.target.value)} placeholder="0.00" /></FieldRow>
               <div style={{ fontSize: 13.5, lineHeight: 1.55 }}>
                 <FilaResumen etiqueta="Salario ordinario" valor={calcP.ordinario} />
                 {calcP.pagoExtras > 0 && <FilaResumen etiqueta="Pago de horas extras" valor={calcP.pagoExtras} />}
                 {calcP.pagoDobles > 0 && <FilaResumen etiqueta="Pago de horas dobles" valor={calcP.pagoDobles} />}
                 <FilaResumen etiqueta="Sueldo bruto" valor={calcP.bruto} fuerte />
-                {n(pBonos) > 0 && <FilaResumen etiqueta="Bonos / comisión" valor={n(pBonos)} />}
+                {n(pBonos) > 0 && <FilaResumen etiqueta={String(pFecha || "").slice(5, 7) === "12" ? "Doble sueldo / regalía diciembre" : "Bonos / comisión"} valor={n(pBonos)} />}
                 <FilaResumen etiqueta="Total ganado" valor={calcP.totalGanado} fuerte />
               </div>
             </SeccionNomina>
@@ -7806,7 +7806,10 @@ function PonchePanel({ empleados, registroHoras, setRegistroHoras, recargarHoras
   }
 
   const activos = empleados.filter((e) => e.activo !== false);
-  const pendientes = ponches.filter((p) => (p.extra_min > 0 && !p.extra_aprobada) || (!p.salida_ts && p.fecha < hoyRD));
+  // Sin salida: de días anteriores, o de hoy cuando ya pasó la hora oficial de salida (6:00 PM, o 12:00 PM el sábado)
+  const minAhoraRD = minutosDe(horaTs24(new Date().toISOString()));
+  const sinSalida = (p) => !p.salida_ts && (p.fecha < hoyRD || (p.fecha === hoyRD && minAhoraRD >= (tipoDiaPorFecha(p.fecha) === "sabado" ? 720 : 1080)));
+  const pendientes = ponches.filter((p) => (p.extra_min > 0 && !p.extra_aprobada) || sinSalida(p));
   const fila = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "9px 14px", borderTop: "1px solid var(--line)", fontSize: 13.5 };
   const mapa = (lat, lng) => (lat != null && lng != null ? <a href={`https://www.google.com/maps?q=${lat},${lng}`} target="_blank" rel="noreferrer" style={{ marginLeft: 6 }}>ver mapa</a> : null);
 
