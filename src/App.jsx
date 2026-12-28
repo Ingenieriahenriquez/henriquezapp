@@ -1817,7 +1817,7 @@ function Panel({ session }) {
 
       <aside className="hw-sidebar">
         <div className="hw-brand">
-          <div className="hw-brand-name">{negocio.nombre}</div>
+          <div className="hw-brand-name">{/e\.?i\.?r\.?l/i.test(negocio.nombre || "") ? negocio.nombre : `${negocio.nombre} EIRL`}</div>
           <div className="hw-brand-sub">HENRIQUEZ SYSTEMS SUITE<br />Sistema de Facturación &amp; Gestión</div>
         </div>
         <nav className="hw-nav">
