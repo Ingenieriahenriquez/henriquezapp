@@ -2187,7 +2187,7 @@ function Dashboard({ clientes, facturas, cotizaciones, productos, recepciones, o
 
 function EstadoBadge({ estado }) {
   const map = {
-    Pagada: "green", Abonada: "amber", Pendiente: "amber", Anulada: "red", Aprobada: "green", Rechazada: "red",
+    Pagada: "green", Abonada: "amber", Pendiente: "amber", Anulada: "red", Aprobada: "green", Rechazada: "red", Recibida: "blue",
     Recibido: "grey", "En diagnóstico": "blue", "En reparación": "amber", "Esperando repuesto": "red", Listo: "green", Entregado: "grey",
     Cumplido: "green", Agendada: "blue", "En proceso": "amber", "Esperando materiales": "red", Completada: "green", Facturada: "grey",
   };
@@ -3662,6 +3662,12 @@ function nextCot(cotizaciones) {
   return "COT-" + String(max + 1).padStart(4, "0");
 }
 
+function nextCotSup(cotizaciones) {
+  const nums = cotizaciones.map((c) => String(c.numero || "")).filter((n) => n.startsWith("SUP-")).map((n) => parseInt(n.replace("SUP-", ""), 10)).filter((n) => !isNaN(n));
+  const max = nums.length ? Math.max(...nums) : 0;
+  return "SUP-" + String(max + 1).padStart(4, "0");
+}
+
 function coincideBusqueda(texto, consulta) {
   const q = String(consulta || "").trim().toLowerCase();
   if (!q) return true;
@@ -3678,6 +3684,9 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
   const [conAvanceCot, setConAvanceCot] = useState(false);
   const [avancePctCot, setAvancePctCot] = useState("80");
   const [busqCot, setBusqCot] = useState("");
+  const [esSuplidor, setEsSuplidor] = useState(false);
+  const [suplidorNombre, setSuplidorNombre] = useState("");
+  const [filtroTipoCot, setFiltroTipoCot] = useState("todas");
   const totals = calcTotal(items.filter((i) => i.nombre), aplicaItbis);
   const [avanceMontoCot, setAvanceMontoCot] = useState("");
   const pctCotPorcentaje = Math.min(Math.max(Number(avancePctCot) || 0, 0), 99.99);
@@ -3693,8 +3702,10 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
   // Avance de una cotización ya guardada: monto exacto si lo tiene, si no el porcentaje
   const avanceDeCot = (c, tot) => (Number(c.avanceMonto) > 0 ? Math.min(Number(c.avanceMonto), tot) : Number(c.avancePct) > 0 ? Math.round(tot * Number(c.avancePct)) / 100 : 0);
 
-  function abrirNueva() {
+  function abrirNueva(suplidor = false) {
     setEditingId(null);
+    setEsSuplidor(suplidor === true);
+    setSuplidorNombre("");
     setClienteId("");
     setAplicaItbis(true);
     setConAvanceCot(false);
@@ -3706,6 +3717,8 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
 
   function abrirEdicion(c) {
     setEditingId(c.id);
+    setEsSuplidor(c.esSuplidor === true);
+    setSuplidorNombre(c.esSuplidor === true ? c.clienteNombre : "");
     setClienteId(clientes.find((cl) => cl.nombre === c.clienteNombre)?.id || "");
     setItems(c.items);
     setAplicaItbis(c.aplicaItbis !== false);
@@ -3716,7 +3729,8 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
   }
 
   function guardar() {
-    const cliente = clientes.find((c) => c.id === clienteId);
+    const cliente = esSuplidor ? { nombre: suplidorNombre.trim().toUpperCase() } : clientes.find((c) => c.id === clienteId);
+    if (esSuplidor && !cliente.nombre) { alert("Escribe el nombre del suplidor antes de guardar la cotización."); return; }
     if (!cliente) { alert("Selecciona el cliente antes de guardar la cotización."); return; }
     if (items.every((i) => !i.nombre)) { alert("Agrega al menos un producto o servicio."); return; }
     if (conAvanceCot && !(avanceCotMonto > 0)) { alert("Escribe el porcentaje o el monto del avance."); return; }
@@ -3724,8 +3738,8 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
       setCotizaciones(cotizaciones.map((c) => (c.id === editingId ? { ...c, clienteNombre: cliente.nombre, items: items.filter((i) => i.nombre), aplicaItbis, avancePct: conAvanceCot ? pctCotNum : 0, avanceMonto: conAvanceCot && avanceMontoCot !== "" ? avanceCotMonto : 0 } : c)));
     } else {
       setCotizaciones([...cotizaciones, {
-        id: uid(), numero: nextCot(cotizaciones), clienteNombre: cliente.nombre,
-        fecha: new Date().toISOString().slice(0, 10), creadoEn: new Date().toISOString(), items: items.filter((i) => i.nombre), aplicaItbis, avancePct: conAvanceCot ? pctCotNum : 0, avanceMonto: conAvanceCot && avanceMontoCot !== "" ? avanceCotMonto : 0, estado: "Pendiente",
+        id: uid(), numero: esSuplidor ? nextCotSup(cotizaciones) : nextCot(cotizaciones), clienteNombre: cliente.nombre, ...(esSuplidor ? { esSuplidor: true } : {}),
+        fecha: new Date().toISOString().slice(0, 10), creadoEn: new Date().toISOString(), items: items.filter((i) => i.nombre), aplicaItbis, avancePct: conAvanceCot ? pctCotNum : 0, avanceMonto: conAvanceCot && avanceMontoCot !== "" ? avanceCotMonto : 0, estado: esSuplidor ? "Recibida" : "Pendiente",
       }]);
     }
     setOpen(false);
@@ -3771,8 +3785,11 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
   return (
     <div>
       <div className="hw-header">
-        <div><div className="hw-title">Cotizaciones</div><div className="hw-sub">{cotizaciones.length} cotizaciones registradas</div></div>
-        <button className="hw-btn" onClick={abrirNueva}><Plus size={15} /> Nueva cotización</button>
+        <div><div className="hw-title">Cotizaciones</div><div className="hw-sub">{cotizaciones.filter((c) => c.esSuplidor !== true).length} cotizaciones registradas{cotizaciones.some((c) => c.esSuplidor === true) ? ` · ${cotizaciones.filter((c) => c.esSuplidor === true).length} de suplidores` : ""}</div></div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="hw-btn soft-blue" onClick={() => abrirNueva(true)}><Plus size={15} /> Cotización de suplidor</button>
+          <button className="hw-btn" onClick={() => abrirNueva(false)}><Plus size={15} /> Nueva cotización</button>
+        </div>
       </div>
 
       <div className="hw-panel">
@@ -3781,15 +3798,22 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
           <input placeholder="Buscar cotización por número o cliente..." value={busqCot} onChange={(e) => setBusqCot(e.target.value)} />
           {busqCot && <button className="hw-btn ghost small" onClick={() => setBusqCot("")}>Limpiar</button>}
         </div>
+        <div style={{ margin: "0 14px 10px" }}>
+          <select className="hw-select" style={{ maxWidth: 240 }} value={filtroTipoCot} onChange={(e) => setFiltroTipoCot(e.target.value)}>
+            <option value="todas">Todas las cotizaciones</option>
+            <option value="clientes">Solo de clientes</option>
+            <option value="suplidores">Solo de suplidores</option>
+          </select>
+        </div>
         <table className="hw-table hw-t-cotizaciones">
-          <thead><tr><th>No.</th><th>Cliente</th><th>Fecha</th><th>Total</th><th>Estado</th><th></th></tr></thead>
+          <thead><tr><th>No.</th><th>Cliente / Suplidor</th><th>Fecha</th><th>Total</th><th>Estado</th><th></th></tr></thead>
           <tbody>
-            {cotizaciones.filter((c) => coincideBusqueda(`${c.numero} ${c.numero}${secuenciaCompacta(c.creadoEn)} ${c.clienteNombre}`, busqCot)).reverse().map((c) => {
+            {cotizaciones.filter((c) => (filtroTipoCot === "suplidores" ? c.esSuplidor === true : filtroTipoCot === "clientes" ? c.esSuplidor !== true : true) && coincideBusqueda(`${c.numero} ${c.numero}${secuenciaCompacta(c.creadoEn)} ${c.clienteNombre} ${c.esSuplidor === true ? "suplidor" : ""}`, busqCot)).reverse().map((c) => {
               const t = calcTotal(c.items, c.aplicaItbis);
               return (
-                <tr key={c.id}>
+                <tr key={c.id} style={c.esSuplidor === true ? { background: "var(--blue-soft)" } : undefined}>
                   <td className="hw-mono">{c.numero}</td>
-                  <td>{c.clienteNombre}</td>
+                  <td>{c.esSuplidor === true && <span className="hw-badge blue" style={{ marginRight: 6 }}>SUPLIDOR</span>}{c.clienteNombre}</td>
                   <td>{fmtFecha(c.fecha)}</td>
                   <td>{money(t.total)}</td>
                   <td><EstadoBadge estado={c.estado} /></td>
@@ -3797,8 +3821,8 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
                     <button className="hw-btn soft-blue small" onClick={() => abrirImpresion(c)}><Eye size={12} /> Ver</button>
                     <button className="hw-btn ghost small" onClick={() => abrirEdicion(c)}><Edit2 size={12} /> Editar</button>
                     <button className="hw-btn soft-blue small" onClick={() => abrirImpresion(c)}><Printer size={12} /> Imprimir</button>
-                    <button className="hw-btn soft-green small" onClick={() => whatsappCotizacion(c)}><MessageCircle size={12} /> WhatsApp</button>
-                    {c.estado === "Pendiente" && (
+                    {c.esSuplidor !== true && <button className="hw-btn soft-green small" onClick={() => whatsappCotizacion(c)}><MessageCircle size={12} /> WhatsApp</button>}
+                    {c.esSuplidor !== true && c.estado === "Pendiente" && (
                       <>
                         <button className="hw-btn soft-green small" onClick={() => convertir(c)}><Check size={12} /> Aprobar → Factura</button>
                         <button className="hw-btn soft-red small" onClick={() => marcar(c.id, "Rechazada")}>Rechazar</button>
@@ -3818,12 +3842,19 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
       {open && (
         <div className="hw-modal-overlay">
           <div className="hw-modal pro" onClick={(e) => e.stopPropagation()}>
-            <div className="hw-modal-head"><div className="hw-modal-title">{editingId ? "Editar cotización " + cotizaciones.find((c) => c.id === editingId)?.numero : "Nueva cotización · " + nextCot(cotizaciones)}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
+            <div className="hw-modal-head"><div className="hw-modal-title">{editingId ? (esSuplidor ? "Editar cotización de suplidor " : "Editar cotización ") + cotizaciones.find((c) => c.id === editingId)?.numero : esSuplidor ? "Cotización de suplidor · " + nextCotSup(cotizaciones) : "Nueva cotización · " + nextCot(cotizaciones)}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
             <div className="hw-pro-body">
-              <div className="hw-sec"><div className="hw-sec-title"><Users size={14} /> Cliente</div><div className="hw-sec-body">
+              <div className="hw-sec"><div className="hw-sec-title"><Users size={14} /> {esSuplidor ? "Suplidor" : "Cliente"}</div><div className="hw-sec-body">
+            {esSuplidor ? (
+              <FieldRow label="Nombre del suplidor *">
+                <input className="hw-input" value={suplidorNombre} onChange={(e) => setSuplidorNombre(e.target.value.toUpperCase())} placeholder="NOMBRE DEL SUPLIDOR" />
+                <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 4 }}>Esta cotización es de un suplidor: queda marcada en azul y no se convierte en factura.</div>
+              </FieldRow>
+            ) : (
             <FieldRow label="Cliente *">
               <SelectorCliente clientes={clientes} value={clienteId} onChange={setClienteId} />
             </FieldRow>
+            )}
               </div></div>
               <div className="hw-sec"><div className="hw-sec-title"><Coins size={14} /> ITBIS y avance</div><div className="hw-sec-body">
             <FieldRow label="ITBIS">
@@ -3832,6 +3863,7 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
                 <option value="sin">Sin ITBIS (exento)</option>
               </select>
             </FieldRow>
+            {!esSuplidor && (
             <FieldRow label="Avance requerido al cliente">
               <select className="hw-select" value={conAvanceCot ? "si" : "no"} onChange={(e) => setConAvanceCot(e.target.value === "si")}>
                 <option value="no">Sin avance</option>
@@ -3862,6 +3894,7 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
                 </div>
               )}
             </FieldRow>
+            )}
               </div></div>
               <div className="hw-sec"><div className="hw-sec-title"><Package size={14} /> Productos / servicios</div><div className="hw-sec-body">
               <ItemsEditor items={items} setItems={setItems} productos={productos} setProductos={setProductos} />
