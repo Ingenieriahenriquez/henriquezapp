@@ -3863,7 +3863,6 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
                 <option value="sin">Sin ITBIS (exento)</option>
               </select>
             </FieldRow>
-            {!esSuplidor && (
             <FieldRow label="Avance requerido al cliente">
               <select className="hw-select" value={conAvanceCot ? "si" : "no"} onChange={(e) => setConAvanceCot(e.target.value === "si")}>
                 <option value="no">Sin avance</option>
@@ -3894,7 +3893,6 @@ function Cotizaciones({ cotizaciones, setCotizaciones, clientes, productos, setP
                 </div>
               )}
             </FieldRow>
-            )}
               </div></div>
               <div className="hw-sec"><div className="hw-sec-title"><Package size={14} /> Productos / servicios</div><div className="hw-sec-body">
               <ItemsEditor items={items} setItems={setItems} productos={productos} setProductos={setProductos} />
