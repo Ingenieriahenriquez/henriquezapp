@@ -1818,7 +1818,7 @@ function Panel({ session }) {
       <aside className="hw-sidebar">
         <div className="hw-brand">
           <div className="hw-brand-name">{negocio.nombre}</div>
-          <div className="hw-brand-sub">{negocio.eslogan || "Henríquez System v0.2"}</div>
+          <div className="hw-brand-sub">HENRIQUEZ SYSTEMS SUITE<br />Sistema de Facturación &amp; Gestión</div>
         </div>
         <nav className="hw-nav">
           {NAV.filter((n) => puedeVer(n.id)).map((n) => (
@@ -1832,7 +1832,7 @@ function Panel({ session }) {
           {negocio.direccion}<br />
           {negocio.telefono}<br />
           <button onClick={() => supabase.auth.signOut()} style={{ marginTop: 8, background: "none", border: "1px solid rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.7)", borderRadius: 7, padding: "4px 9px", fontSize: 11, cursor: "pointer" }}>Cerrar sesión</button>
-          <div style={{ marginTop: 10, fontSize: 10, color: "rgba(255,255,255,0.3)" }}>Henriquez Systems · © {new Date().getFullYear()} Ing. Henríquez</div>
+          <div style={{ marginTop: 10, fontSize: 10, color: "rgba(255,255,255,0.3)" }}>HENRIQUEZ SYSTEMS SUITE - SISTEMA DE FACTURACIÓN Y GESTIÓN · © {new Date().getFullYear()} Ing. Henríquez</div>
         </div>
       </aside>
 
