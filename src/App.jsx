@@ -163,6 +163,8 @@ const seedOrdenes = [
 
 // El almacenamiento ahora vive en Supabase — ver useSupabaseState.js
 
+const NAV_COLORES = { dashboard: "#FFB347", clientes: "#6EC1FF", facturacion: "#FF8A8A", cotizaciones: "#FFD166", agenda: "#5FD3F3", recepcion: "#B79CFF", ordenes: "#4FE3C1", inventario: "#9BE564", compras: "#E8A978", gastos: "#F18CFF", nomina: "#4FD8E8", reportes: "#7DB8FF", usuarios: "#C3CEE0", codigobarras: "#E6EAF0", abonos: "#D8D86A", graficas: "#FF9C86", caja: "#5EE0A0", bancos: "#A9A4FF", ajustes: "#BFC7D5", chatsoporte: "#FF8FC8" };
+
 const NAV = [
   { id: "dashboard", label: "Inicio", icon: LayoutDashboard },
   { id: "clientes", label: "Clientes", icon: Users },
@@ -1444,20 +1446,20 @@ function Panel({ session }) {
         .hw-root *{box-sizing:border-box;}
         .hw-mono{font-family:'IBM Plex Mono',monospace;}
         .hw-display{font-family:'Space Grotesk','Inter',sans-serif;}
-        .hw-sidebar{width:240px;background:linear-gradient(180deg,var(--navy) 0%, var(--navy2) 100%);color:#fff;display:flex;flex-direction:column;flex-shrink:0;height:100vh;overflow-y:auto;position:sticky;top:0;}
+        .hw-sidebar{width:240px;background:#0A1E45;color:#fff;display:flex;flex-direction:column;flex-shrink:0;height:100vh;overflow-y:auto;position:sticky;top:0;}
         .hw-brand{padding:22px 20px 18px;border-bottom:1px solid rgba(255,255,255,0.08);}
         .hw-brand-name{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:16px;line-height:1.25;}
         .hw-brand-sub{font-size:11px;color:rgba(255,255,255,0.5);margin-top:4px;letter-spacing:.04em;text-transform:uppercase;}
         .hw-nav{padding:16px 12px;display:flex;flex-direction:column;gap:5px;flex:1;}
-        .hw-nav-btn{display:flex;align-items:center;gap:11px;padding:7px 10px;border-radius:10px;border:1px solid rgba(255,255,255,0.10);background:transparent;color:rgba(255,255,255,0.72);font-size:13.5px;cursor:pointer;text-align:left;transition:all .18s ease;}
-        .hw-nav-btn:hover{background:rgba(255,255,255,0.08);color:#fff;transform:translateX(2px);box-shadow:0 0 0 1px rgba(255,255,255,0.5),0 0 14px rgba(255,255,255,0.4);}
-        .hw-nav-ico{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,0.18);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+        .hw-nav-btn{display:flex;align-items:center;gap:11px;padding:4px 10px 4px 6px;border-radius:10px;border:1px solid rgba(255,255,255,0.20);background:transparent;color:#DCE5F8;font-size:13.5px;cursor:pointer;text-align:left;transition:all .18s ease;}
+        .hw-nav-btn:hover{background:rgba(255,255,255,0.07);color:#fff;border-color:rgba(140,190,255,0.6);}
+        .hw-nav-ico{width:30px;height:30px;border-radius:8px;background:rgba(80,140,255,0.16);border:1px solid rgba(140,190,255,0.25);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
         .hw-nav-txt{line-height:1.2;letter-spacing:.005em;}
-        .hw-nav-btn.colored{color:#fff;font-weight:500;box-shadow:inset 0 1px 0 rgba(255,255,255,0.16),0 1px 2px rgba(0,0,0,0.25);}
-        .hw-nav-btn.colored:hover{filter:brightness(1.12);transform:translateX(2px);box-shadow:0 0 0 1px rgba(255,255,255,0.6),0 0 14px rgba(255,255,255,0.5),inset 0 1px 0 rgba(255,255,255,0.2);}
-        .hw-nav-btn.colored.active{box-shadow:0 0 0 2px rgba(255,255,255,0.9),0 6px 16px rgba(0,0,0,0.4);font-weight:700;}
-        .hw-nav-btn.active .hw-nav-ico{background:rgba(255,255,255,0.28);}
-        .hw-nav-btn.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;box-shadow:0 4px 12px rgba(224,121,28,0.35);}
+        .hw-nav-btn.colored{color:#DCE5F8;font-weight:500;box-shadow:none;}
+        .hw-nav-btn.colored:hover{color:#fff;border-color:rgba(140,190,255,0.6);}
+        .hw-nav-btn.colored.active{font-weight:700;color:#fff;}
+        .hw-nav-btn.active .hw-nav-ico{background:rgba(80,140,255,0.55);}
+        .hw-nav-btn.active{background:rgba(70,130,255,0.28);border-color:rgba(140,190,255,0.8);color:#fff;}
         .hw-sidebar-foot{padding:16px 20px;border-top:1px solid rgba(255,255,255,0.08);font-size:11px;color:rgba(255,255,255,0.45);}
         .hw-main{flex:1;padding:28px 34px;min-width:0;height:100vh;overflow-y:auto;}
         .hw-main::-webkit-scrollbar{width:8px;}
@@ -1560,12 +1562,18 @@ function Panel({ session }) {
         .hw-legend{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);}
         .hw-legend-dot{width:8px;height:8px;border-radius:50%;}
 
-        .hw-hero{background:linear-gradient(135deg,var(--navy) 0%, var(--navy2) 100%);border-radius:16px;padding:22px 24px 26px;margin-bottom:22px;position:relative;overflow:hidden;border:2px solid var(--jade);box-shadow:0 0 0 4px rgba(23,122,99,0.12),0 10px 26px rgba(16,24,39,0.18);}
+        .hw-hero{background:linear-gradient(135deg,var(--navy) 0%, var(--navy2) 100%);border-radius:16px;padding:22px 24px 22px;margin-bottom:22px;position:relative;overflow:hidden;border:2px solid var(--jade);box-shadow:0 0 0 4px rgba(23,122,99,0.12),0 10px 26px rgba(16,24,39,0.18);}
         .hw-hero-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px;}
         .hw-hero-brand{color:#fff;font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700;display:flex;align-items:center;gap:10px;}
         .hw-hero-badge{font-size:11px;background:rgba(255,255,255,0.14);color:#fff;padding:4px 10px;border-radius:20px;font-family:'IBM Plex Mono',monospace;}
         .hw-hero-sub{color:rgba(255,255,255,0.55);font-size:12.5px;margin-top:3px;}
         .hw-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+        .hw-banner{grid-column:span var(--span);position:relative;overflow:hidden;min-height:96px;border-radius:14px;background:linear-gradient(120deg,#0b1d46,#12306b 60%,#1a4a9a);border:1px solid rgba(255,255,255,0.10);display:flex;align-items:center;justify-content:space-between;padding:0 28px;gap:18px;}
+        .hw-banner::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#E6B422,#E0791C,#C24F3A,#A6456B,#6B4FB0,#3F6FD1,#0F6E84,#2F9E67);}
+        .hw-banner-code{margin:0;font-family:'IBM Plex Mono',Consolas,monospace;font-size:12px;line-height:16px;color:#7b9be0;opacity:.85;white-space:pre;overflow:hidden;}
+        .hw-banner-txt{text-align:right;margin-left:auto;}
+        .hw-banner-t1{color:#fff;font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700;letter-spacing:.03em;}
+        .hw-banner-t2{color:#a9c0ee;font-size:12.5px;margin-top:4px;}
         .hw-tile{border:none;border-radius:12px;padding:18px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:14px;cursor:pointer;transition:all .18s ease;text-align:left;}
         .hw-tile:hover{transform:translateY(-3px);filter:brightness(1.08);box-shadow:0 0 0 1px rgba(255,255,255,0.55),0 0 22px rgba(255,255,255,0.45),0 8px 20px rgba(0,0,0,0.3);}
         .hw-tile-icon{width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,0.22);display:flex;align-items:center;justify-content:center;}
@@ -1645,7 +1653,9 @@ function Panel({ session }) {
           .hw-grid{grid-template-columns:repeat(2,1fr);}
           .hw-quick{grid-template-columns:1fr;}
           .hw-tiles{grid-template-columns:repeat(2,1fr);}
+          .hw-banner{grid-column:1/-1;}
         }
+        @media (max-width: 1000px) { .hw-banner-code{display:none;} }
         @media (max-width: 900px) {
           .hw-root{flex-direction:column;height:auto;overflow:visible;}
           .hw-sidebar{width:100%;height:auto;position:relative;flex-direction:row;flex-wrap:wrap;padding:8px;}
@@ -1822,8 +1832,8 @@ function Panel({ session }) {
         </div>
         <nav className="hw-nav">
           {NAV.filter((n) => puedeVer(n.id)).map((n) => (
-            <button key={n.id} className={"hw-nav-btn" + (tab === n.id ? " active" : "") + (n.id !== "dashboard" ? " colored" : "")} style={(() => { const t = TILES.find((x) => x.id === n.id); return t ? { background: `linear-gradient(135deg, ${t.from}, ${t.to})` } : undefined; })()} onClick={() => setTab(n.id)}>
-              <span className="hw-nav-ico"><n.icon size={15} /></span><span className="hw-nav-txt">{n.label}</span>
+            <button key={n.id} className={"hw-nav-btn" + (tab === n.id ? " active" : "") + (n.id !== "dashboard" ? " colored" : "")} onClick={() => setTab(n.id)}>
+              <span className="hw-nav-ico"><n.icon size={17} color={NAV_COLORES[n.id] || "#8CC4FF"} strokeWidth={2} /></span><span className="hw-nav-txt">{n.label}</span>
               {n.id === "agenda" && agendaPendHoy > 0 && <span style={{ marginLeft: "auto", background: "#DC2626", color: "#fff", borderRadius: 10, padding: "0 7px", fontSize: 11, fontWeight: 700, lineHeight: "18px" }}>{agendaPendHoy}</span>}
             </button>
           ))}
@@ -2002,12 +2012,6 @@ function Dashboard({ clientes, facturas, cotizaciones, productos, recepciones, o
       )}
 
       <div className="hw-hero">
-        <div className="hw-hero-top">
-          <div>
-            <div className="hw-hero-brand">Henríquez System <span className="hw-hero-badge">v0.2</span></div>
-            <div className="hw-hero-sub">{negocio.eslogan || (negocio.nombre + " · " + negocio.direccion)}</div>
-          </div>
-        </div>
         <div className="hw-tiles">
           {TILES.filter((t) => puedeVer(t.id)).map((t) => (
             <button key={t.id} className="hw-tile" style={{ background: `linear-gradient(135deg, ${t.from}, ${t.to})` }} onClick={() => setTab(t.id)}>
@@ -2015,6 +2019,19 @@ function Dashboard({ clientes, facturas, cotizaciones, productos, recepciones, o
               <div className="hw-tile-label" style={{ whiteSpace: "pre-line" }}>{t.label}</div>
             </button>
           ))}
+          {(() => { const n = TILES.filter((t) => puedeVer(t.id)).length; const span = n % 3 === 0 ? 3 : 3 - (n % 3); return (
+            <div className="hw-banner" style={{ "--span": span }}>
+              <pre className="hw-banner-code">{`const sistema = {
+  nombre: "Henriquez Systems Suite",
+  modulos: ["facturación", "gestión", "nómina"],
+  activo: true
+};`}</pre>
+              <div className="hw-banner-txt">
+                <div className="hw-banner-t1">HENRIQUEZ SYSTEMS SUITE</div>
+                <div className="hw-banner-t2">Sistema de Facturación &amp; Gestión · Technical Professionals</div>
+              </div>
+            </div>
+          ); })()}
         </div>
       </div>
 
