@@ -1842,6 +1842,8 @@ function Panel({ session }) {
         .hw-etiqueta-print-item{width:2in;box-sizing:border-box;padding:8px;page-break-after:always;break-after:page;}
 
         /* ===== Tema blanco y azul (corporativo) ===== */
+        .hw-card-accion{background:#fff;border:1px dashed #9DB8EE;box-shadow:none;transition:background .15s,border-color .15s;}
+        .hw-card-accion:hover{background:#F3F7FE;border-color:#1D4ED8;border-style:solid;}
         .hw-title,.hw-modal-title,.hw-brand-name,.hw-kpi-value{font-family:inherit;}
         .hw-sidebar{background:#FFFFFF;color:#374151;border-right:1px solid #E5E7EB;}
         .hw-brand{border-bottom:1px solid #E5E7EB;}
@@ -3554,12 +3556,12 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
           <div className="hw-kpi-value">{money(totalCorteActualFact)}</div>
           <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>{periodoActualFact?.label}</div>
         </div>
-        <div className="hw-card" role="button" tabIndex={0} onClick={abrirNueva} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirNueva(); } }}
-          style={{ cursor: "pointer", background: "linear-gradient(135deg, var(--accent), var(--accent2))", border: "none", color: "#fff" }}>
-          <div className="hw-kpi-top"><div className="hw-kpi-icon" style={{ background: "rgba(255,255,255,0.22)" }}><Plus size={19} color="#fff" /></div></div>
-          <div className="hw-kpi-label" style={{ color: "rgba(255,255,255,0.9)" }}>Registrar</div>
-          <div className="hw-kpi-value" style={{ color: "#fff" }}>Nueva factura</div>
-          <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.85)", marginTop: 2 }}>Próximo NCF {nextNcf(facturas)}</div>
+        <div role="button" tabIndex={0} onClick={abrirNueva} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirNueva(); } }}
+          className="hw-card hw-card-accion" style={{ cursor: "pointer" }}>
+          <div className="hw-kpi-top"><div className="hw-kpi-icon" style={{ background: "var(--accent-soft)" }}><Plus size={17} color="var(--accent)" /></div></div>
+          <div className="hw-kpi-label" style={{ color: "var(--muted)" }}>Registrar</div>
+          <div className="hw-kpi-value" style={{ color: "var(--accent)", fontSize: 18 }}>Nueva factura</div>
+          <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>Próximo NCF {nextNcf(facturas)}</div>
         </div>
       </div>
 
@@ -5336,11 +5338,11 @@ function Compras({ compras, setCompras, productos, setProductos }) {
           <div className="hw-kpi-label">Total comprado (histórico)</div>
           <div className="hw-kpi-value">{money(totalGeneral)}</div>
         </div>
-        <div className="hw-card" role="button" tabIndex={0} onClick={abrirNueva} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirNueva(); } }}
-          style={{ cursor: "pointer", background: "linear-gradient(135deg, var(--accent), var(--accent2))", border: "none", color: "#fff" }}>
-          <div className="hw-kpi-top"><div className="hw-kpi-icon" style={{ background: "rgba(255,255,255,0.22)" }}><Plus size={19} color="#fff" /></div></div>
-          <div className="hw-kpi-label" style={{ color: "rgba(255,255,255,0.9)" }}>Registrar</div>
-          <div className="hw-kpi-value" style={{ color: "#fff" }}>Nueva compra</div>
+        <div role="button" tabIndex={0} onClick={abrirNueva} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirNueva(); } }}
+          className="hw-card hw-card-accion" style={{ cursor: "pointer" }}>
+          <div className="hw-kpi-top"><div className="hw-kpi-icon" style={{ background: "var(--accent-soft)" }}><Plus size={17} color="var(--accent)" /></div></div>
+          <div className="hw-kpi-label" style={{ color: "var(--muted)" }}>Registrar</div>
+          <div className="hw-kpi-value" style={{ color: "var(--accent)", fontSize: 18 }}>Nueva compra</div>
         </div>
       </div>
 
@@ -5752,11 +5754,11 @@ function Gastos({ gastos, setGastos, cuentasBancarias = [], movimientosBancarios
           <div className="hw-kpi-label">Total histórico</div>
           <div className="hw-kpi-value">{money(totalGeneral)}</div>
         </div>
-        <div className="hw-card" role="button" tabIndex={0} onClick={abrirNueva} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirNueva(); } }}
-          style={{ cursor: "pointer", background: "linear-gradient(135deg, var(--accent), var(--accent2))", border: "none", color: "#fff" }}>
-          <div className="hw-kpi-top"><div className="hw-kpi-icon" style={{ background: "rgba(255,255,255,0.22)" }}><Plus size={19} color="#fff" /></div></div>
-          <div className="hw-kpi-label" style={{ color: "rgba(255,255,255,0.9)" }}>Registrar</div>
-          <div className="hw-kpi-value" style={{ color: "#fff" }}>Nuevo gasto</div>
+        <div role="button" tabIndex={0} onClick={abrirNueva} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirNueva(); } }}
+          className="hw-card hw-card-accion" style={{ cursor: "pointer" }}>
+          <div className="hw-kpi-top"><div className="hw-kpi-icon" style={{ background: "var(--accent-soft)" }}><Plus size={17} color="var(--accent)" /></div></div>
+          <div className="hw-kpi-label" style={{ color: "var(--muted)" }}>Registrar</div>
+          <div className="hw-kpi-value" style={{ color: "var(--accent)", fontSize: 18 }}>Nuevo gasto</div>
         </div>
       </div>
 
