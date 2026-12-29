@@ -1407,6 +1407,7 @@ function RestablecerContrasena({ onListo }) {
 
 function Panel({ session }) {
   const [tab, setTab] = useState("dashboard");
+  const [menuMovil, setMenuMovil] = useState(false);
   const [clientes, setClientes] = useSupabaseState("clientes");
   const [productos, setProductos] = useSupabaseState("productos");
   const [facturas, setFacturas] = useSupabaseState("facturas");
@@ -1906,10 +1907,32 @@ function Panel({ session }) {
         .hw-fac-btns .hw-fac-cancel:hover{background:#FBF1F1 !important;}
         .hw-fac-btns .hw-btn:not(.hw-fac-cancel){background:#3F9B7A !important;box-shadow:none !important;}
         .hw-fac-btns .hw-btn:not(.hw-fac-cancel):hover{background:#368A6B !important;}
+        .hw-burger{display:none;}
+        .hw-overlay{display:none;}
+        @media (max-width: 640px) {
+          .hw-burger{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:9px;border:1px solid #D5E1F7;background:#EAF1FB;color:#1D4ED8;cursor:pointer;flex:none;}
+          .hw-mobile-topbar{background:#FFFFFF !important;color:#111827 !important;border-bottom:1px solid #E5E7EB;}
+          .hw-mobile-topbar-sub{color:#6B7280 !important;}
+          .hw-overlay{display:block;position:fixed;inset:0;background:rgba(10,30,69,0.45);z-index:59;}
+          .hw-sidebar{top:0 !important;bottom:0 !important;left:0 !important;right:auto !important;width:80% !important;max-width:300px;height:100% !important;flex-direction:column !important;flex-wrap:nowrap !important;overflow-x:hidden !important;overflow-y:auto !important;padding:0 !important;z-index:60 !important;transform:translateX(-105%);transition:transform .25s ease;box-shadow:none !important;}
+          .hw-sidebar.open{transform:none;box-shadow:6px 0 24px rgba(10,30,69,0.25) !important;}
+          .hw-brand,.hw-sidebar-foot{display:block !important;}
+          .hw-nav{flex-direction:column !important;width:100% !important;min-width:0 !important;padding:10px 12px !important;gap:3px !important;justify-content:flex-start !important;flex:1;}
+          .hw-nav-btn{flex-direction:row !important;gap:11px !important;font-size:14px !important;padding:8px 10px !important;white-space:normal !important;text-align:left;}
+          .hw-nav-ico{width:28px !important;height:28px !important;}
+          .hw-main{padding:68px 14px 20px !important;}
+          .hw-suite-grid{grid-template-columns:repeat(2,1fr);grid-auto-rows:78px;}
+          .hw-suite-chip{height:78px;font-size:12px;padding:6px 10px;gap:7px;}
+          .hw-suite-chip svg{width:24px;height:24px;}
+          .hw-suite-pill{width:100%;max-width:none;}
+        }
       `}</style>
 
       <div className="hw-mobile-topbar">
-        <div>
+        <button className="hw-burger" onClick={() => setMenuMovil(true)} aria-label="Abrir menú">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </button>
+        <div style={{ flex: 1, marginLeft: 10 }}>
           <div className="hw-mobile-topbar-name">{negocio.nombre}</div>
           <div className="hw-mobile-topbar-sub">{negocio.eslogan || "Sistema de facturación"}</div>
         </div>
@@ -1936,14 +1959,15 @@ function Panel({ session }) {
         </button>
       </div>
 
-      <aside className="hw-sidebar">
+      {menuMovil && <div className="hw-overlay" onClick={() => setMenuMovil(false)} />}
+      <aside className={"hw-sidebar" + (menuMovil ? " open" : "")}>
         <div className="hw-brand">
           <div className="hw-brand-name">HENRIQUEZ SYSTEMS SUITE</div>
           <div className="hw-brand-sub">Sistema de Facturación &amp; Gestión</div>
         </div>
         <nav className="hw-nav">
           {NAV.filter((n) => puedeVer(n.id)).map((n) => (
-            <button key={n.id} className={"hw-nav-btn" + (tab === n.id ? " active" : "") + (n.id !== "dashboard" ? " colored" : "")} onClick={() => setTab(n.id)}>
+            <button key={n.id} className={"hw-nav-btn" + (tab === n.id ? " active" : "") + (n.id !== "dashboard" ? " colored" : "")} onClick={() => { setTab(n.id); setMenuMovil(false); }}>
               <span className="hw-nav-ico"><n.icon size={17} color={NAV_COLORES[n.id] || "#8CC4FF"} strokeWidth={2} /></span><span className="hw-nav-txt">{n.label}</span>
               {n.id === "agenda" && agendaPendHoy > 0 && <span style={{ marginLeft: "auto", background: "#DC2626", color: "#fff", borderRadius: 10, padding: "0 7px", fontSize: 11, fontWeight: 700, lineHeight: "18px" }}>{agendaPendHoy}</span>}
             </button>
