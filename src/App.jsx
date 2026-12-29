@@ -1895,6 +1895,17 @@ function Panel({ session }) {
         .hw-modal:not(.pro) .hw-modal-head,.hw-modal.pro .hw-modal-head{background:linear-gradient(135deg,#0A1E45,#1B4AA0);box-shadow:none;}
         .hw-sec-title{background:linear-gradient(135deg,#143A7A,#2A5BB5);border-bottom:3px solid #4A90FF;}
         .hw-total-box{background:linear-gradient(160deg,#0F2D63,#1B4AA0);border-left:6px solid #4A90FF;}
+        /* ===== Factura: colores suaves ===== */
+        .hw-fac-azul .hw-modal-head{background:linear-gradient(135deg,#27478A,#4670B5) !important;}
+        .hw-fac-azul .hw-sec-title{background:#EAF1FB !important;color:#25407A !important;border-bottom:2px solid #CFDDF5 !important;box-shadow:none !important;}
+        .hw-fac-azul .hw-sec-title svg{stroke:#3B63B0 !important;}
+        .hw-fac-azul .hw-total-box{background:#F2F6FD !important;border:1px solid #D5E1F5 !important;border-left:5px solid #8FB0EA !important;color:#25324D !important;}
+        .hw-fac-azul .hw-total-box *{color:#25324D !important;border-color:#D5E1F5 !important;}
+        .hw-fac-azul .hw-total-box input{background:#fff !important;border:1px solid #CBD7EE !important;}
+        .hw-fac-btns .hw-fac-cancel{background:#fff !important;color:#B4504F !important;border:1px solid #E4B4B3 !important;box-shadow:none !important;}
+        .hw-fac-btns .hw-fac-cancel:hover{background:#FBF1F1 !important;}
+        .hw-fac-btns .hw-btn:not(.hw-fac-cancel){background:#3F9B7A !important;box-shadow:none !important;}
+        .hw-fac-btns .hw-btn:not(.hw-fac-cancel):hover{background:#368A6B !important;}
       `}</style>
 
       <div className="hw-mobile-topbar">
