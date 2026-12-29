@@ -1536,6 +1536,13 @@ function Panel({ session }) {
         .hw-sec{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:18px;overflow:visible;box-shadow:0 1px 3px rgba(16,24,39,0.05);}
         .hw-sec-title{display:flex;align-items:center;gap:8px;padding:9px 14px;background:linear-gradient(135deg,#3D5E8C,#5578A8);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;border-bottom:3px solid var(--accent);border-radius:11px 11px 0 0;}
         .hw-sec-body{padding:16px 18px 6px;}
+        /* Encabezados y botones principales más grandes, centrados y con mejor presencia */
+        .hw-header .hw-btn:not(.small),.hw-modal .hw-btn:not(.small){justify-content:center;text-align:center;padding:12px 24px;min-height:44px;font-size:15px;font-weight:700;letter-spacing:.015em;border-radius:11px;}
+        .hw-header .hw-btn:not(.small) svg{width:17px;height:17px;}
+        .hw-modal .hw-modal-head,.hw-modal:not(.pro) .hw-modal-head,.hw-modal.pro .hw-modal-head{position:relative;justify-content:center;text-align:center;padding-top:18px;padding-bottom:18px;}
+        .hw-modal .hw-modal-title,.hw-modal:not(.pro) .hw-modal-title,.hw-modal.pro .hw-modal-title{font-size:22px;font-weight:700;letter-spacing:.02em;justify-content:center;text-align:center;}
+        .hw-modal .hw-modal-head .hw-close{position:absolute;right:16px;top:50%;transform:translateY(-50%);}
+        .hw-sec-title{justify-content:center;text-align:center;font-size:13.5px;padding:11px 14px;letter-spacing:.09em;}
         .hw-falta-wrap .hw-input{border-color:#D9453A !important;background:#FFF5F4 !important;}
         .hw-falta{border-color:#D9453A !important;background:#FFF5F4 !important;}
         .hw-items-head{display:grid;grid-template-columns:1fr 70px 100px auto;gap:8px;padding:7px 10px;background:var(--accent-soft);color:var(--accent2);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;border-radius:8px;margin-bottom:8px;}
