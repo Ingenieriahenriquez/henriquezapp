@@ -1439,7 +1439,7 @@ function Panel({ session }) {
   const puedeVer = (id) => id === "dashboard" || (id === "usuarios" ? esAdmin : modulosPermitidos.includes(id));
 
   return (
-    <div style={{ "--ink": "#151A24", "--bg": "#F3F4F8", "--panel": "#FFFFFF", "--navy": "#06142F", "--navy2": "#0D2554", "--accent": "#E0791C", "--accent2": "#C4640F", "--accent-soft": "#FDECD9", "--teal": "#0F6E84", "--teal-soft": "#DFF0F3", "--green": "#2F9E67", "--green-soft": "#E1F5EA", "--red": "#C24F3A", "--red-soft": "#FBE7E3", "--blue": "#3F6FD1", "--blue-soft": "#E5EBFB", "--purple": "#8B5FBF", "--purple-soft": "#EFE6F7", "--jade": "#177A63", "--jade-soft": "#DCF1EA", "--line": "#E7E9EF", "--muted": "#6B7280" }}
+    <div style={{ "--ink": "#151A24", "--bg": "#F3F4F6", "--panel": "#FFFFFF", "--navy": "#0A1E45", "--navy2": "#12306B", "--accent": "#1D4ED8", "--accent2": "#1E40AF", "--accent-soft": "#E8EFFD", "--teal": "#0F6E84", "--teal-soft": "#DFF0F3", "--green": "#2F9E67", "--green-soft": "#E1F5EA", "--red": "#C24F3A", "--red-soft": "#FBE7E3", "--blue": "#3F6FD1", "--blue-soft": "#E5EBFB", "--purple": "#8B5FBF", "--purple-soft": "#EFE6F7", "--jade": "#177A63", "--jade-soft": "#DCF1EA", "--line": "#E7E9EF", "--muted": "#6B7280" }}
       className="hw-root">
       <style>{`
         .hw-root{font-family:'Inter',system-ui,sans-serif;color:var(--ink);background:var(--bg);height:100vh;display:flex;overflow:hidden;}
@@ -1840,6 +1840,36 @@ function Panel({ session }) {
         }
         #hw-label-print-target{position:absolute;left:-10000px;top:0;pointer-events:none;}
         .hw-etiqueta-print-item{width:2in;box-sizing:border-box;padding:8px;page-break-after:always;break-after:page;}
+
+        /* ===== Tema blanco y azul (corporativo) ===== */
+        .hw-title,.hw-modal-title,.hw-brand-name,.hw-kpi-value{font-family:inherit;}
+        .hw-sidebar{background:#FFFFFF;color:#374151;border-right:1px solid #E5E7EB;}
+        .hw-brand{border-bottom:1px solid #E5E7EB;}
+        .hw-brand-name{color:#111827;font-weight:700;font-size:15px;}
+        .hw-brand-sub{color:#6B7280;}
+        .hw-nav-btn,.hw-nav-btn.colored{background:transparent;border:1px solid transparent;color:#374151;font-weight:500;}
+        .hw-nav-btn:hover,.hw-nav-btn.colored:hover{background:#F3F6FC;color:#1D4ED8;border-color:#D5E1F7;}
+        .hw-nav-ico{background:#EAF1FB;border:none;}
+        .hw-nav-ico svg{stroke:#1D4ED8 !important;}
+        .hw-nav-btn.active,.hw-nav-btn.colored.active{background:#EAF1FB;border-color:#BCD1F5;color:#1D4ED8;font-weight:700;}
+        .hw-nav-btn.active .hw-nav-ico{background:#1D4ED8;}
+        .hw-nav-btn.active .hw-nav-ico svg{stroke:#FFFFFF !important;}
+        .hw-sidebar-foot{color:#6B7280;border-top:1px solid #E5E7EB;}
+        .hw-sidebar::-webkit-scrollbar-thumb{background:rgba(17,24,39,0.18);}
+        .hw-hero{background:transparent;border:none;box-shadow:none;padding:0;overflow:visible;}
+        .hw-tile{background:#FFFFFF !important;border:1px solid #E5E7EB;box-shadow:0 1px 2px rgba(16,24,39,0.04);}
+        .hw-tile:hover{transform:translateY(-2px);filter:none;border-color:#1D4ED8;box-shadow:0 6px 16px rgba(29,78,216,0.12);}
+        .hw-tile-icon{background:#EAF1FB;}
+        .hw-tile-icon svg{stroke:#1D4ED8 !important;}
+        .hw-tile-label{color:#111827;}
+        .hw-btn{background:#1D4ED8;box-shadow:none;}
+        .hw-btn:hover{background:#1E40AF;box-shadow:0 4px 12px rgba(29,78,216,0.28);}
+        .hw-btn.ghost{background:#fff;}
+        .hw-btn.ghost:hover{background:#F3F6FC;}
+        .hw-btn.soft-green,.hw-btn.soft-red,.hw-btn.soft-blue,.hw-btn.soft-purple,.hw-btn.soft-jade{box-shadow:none;}
+        .hw-modal:not(.pro) .hw-modal-head,.hw-modal.pro .hw-modal-head{background:linear-gradient(135deg,#0A1E45,#1B4AA0);box-shadow:none;}
+        .hw-sec-title{background:linear-gradient(135deg,#143A7A,#2A5BB5);border-bottom:3px solid #4A90FF;}
+        .hw-total-box{background:linear-gradient(160deg,#0F2D63,#1B4AA0);border-left:6px solid #4A90FF;}
       `}</style>
 
       <div className="hw-mobile-topbar">
@@ -2064,19 +2094,6 @@ function Dashboard({ clientes, facturas, cotizaciones, productos, recepciones, o
               <div className="hw-tile-label" style={{ whiteSpace: "pre-line" }}>{t.label}</div>
             </button>
           ))}
-          {(() => { const n = TILES.filter((t) => puedeVer(t.id)).length; const span = n % 3 === 0 ? 3 : 3 - (n % 3); return (
-            <div className="hw-banner" style={{ "--span": span }}>
-              <pre className="hw-banner-code">{`const sistema = {
-  nombre: "Henriquez Systems Suite",
-  modulos: ["facturación", "gestión", "nómina"],
-  activo: true
-};`}</pre>
-              <div className="hw-banner-txt">
-                <div className="hw-banner-t1">HENRIQUEZ SYSTEMS SUITE</div>
-                <div className="hw-banner-t2">Sistema de Facturación &amp; Gestión · Technical Professionals</div>
-              </div>
-            </div>
-          ); })()}
         </div>
       </div>
 
