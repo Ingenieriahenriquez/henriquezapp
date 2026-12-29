@@ -1536,6 +1536,36 @@ function Panel({ session }) {
         .hw-sec{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:18px;overflow:visible;box-shadow:0 1px 3px rgba(16,24,39,0.05);}
         .hw-sec-title{display:flex;align-items:center;gap:8px;padding:9px 14px;background:linear-gradient(135deg,#3D5E8C,#5578A8);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;border-bottom:3px solid var(--accent);border-radius:11px 11px 0 0;}
         .hw-sec-body{padding:16px 18px 6px;}
+        /* Formulario de factura (PC): distribución en bloques, azul */
+        .hw-fac-azul .hw-modal-head{background:linear-gradient(135deg,#0A1E45,#1B4AA0) !important;}
+        .hw-fac-azul .hw-pro-body{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;align-items:start;}
+        .hw-fac-azul .hw-sec{margin-bottom:0;}
+        .hw-fac-azul .hw-sec-title{background:linear-gradient(135deg,#143A7A,#2A5BB5) !important;border-bottom:3px solid #4A90FF !important;}
+        .hw-fac-azul .fac-full,.hw-fac-azul .hw-fac-bottom,.hw-fac-azul .hw-fac-pie{grid-column:1/-1;}
+        .hw-fac-azul .hw-sec-body.fac-3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 14px;}
+        .hw-fac-bottom{display:grid;grid-template-columns:1fr 460px;gap:16px;align-items:start;}
+        .hw-fac-left{display:flex;flex-direction:column;gap:14px;}
+        .hw-fac-right{display:flex;flex-direction:column;gap:12px;}
+        .hw-fac-azul .hw-total-box{background:linear-gradient(160deg,#0F2D63,#1B4AA0) !important;border-left:6px solid #4A90FF !important;margin:0 !important;}
+        .hw-fac-btns{display:flex;gap:12px;}
+        .hw-fac-btns .hw-btn{height:46px;justify-content:center;font-size:15px;font-weight:700;border-radius:11px;}
+        .hw-fac-btns .hw-fac-cancel{background:linear-gradient(135deg,#C94A4A,#9E2F2F);}
+        .hw-fac-btns .hw-btn:not(.hw-fac-cancel){background:linear-gradient(135deg,#1FA96B,#12804E);}
+        .hw-fac-info{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:0 1px 3px rgba(16,24,39,0.05);}
+        .hw-fac-info-top{display:flex;gap:18px;align-items:center;}
+        .hw-fac-qr{background:#EEF1F6;border-radius:8px;padding:6px;flex-shrink:0;}
+        .hw-fac-info-txt{font-size:14.5px;line-height:1.75;color:#0B1220;}
+        .hw-fac-ley{border-top:1px solid var(--line);margin-top:14px;padding-top:10px;text-align:center;font-size:11.5px;color:#3F4756;line-height:1.5;}
+        .hw-fac-ley b{display:block;color:#0B1220;font-size:12px;margin-bottom:3px;}
+        .hw-fac-barras{text-align:center;}
+        .hw-fac-barras svg{width:100%;height:46px;}
+        .hw-fac-barras div{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.25em;color:#3F4756;margin-top:4px;}
+        .hw-fac-pie{font-size:15px;font-style:italic;font-weight:700;color:#2B3342;line-height:1.6;padding:2px 4px 6px;}
+        @media (max-width: 1100px){
+          .hw-fac-azul .hw-pro-body{grid-template-columns:1fr;}
+          .hw-fac-azul .hw-sec-body.fac-3{grid-template-columns:1fr;}
+          .hw-fac-bottom{grid-template-columns:1fr;}
+        }
         /* Encabezados y botones principales más grandes, centrados y con mejor presencia */
         .hw-header .hw-btn:not(.small),.hw-modal .hw-btn:not(.small){justify-content:center;text-align:center;padding:12px 24px;min-height:44px;font-size:15px;font-weight:700;letter-spacing:.015em;border-radius:11px;}
         .hw-header .hw-btn:not(.small) svg{width:17px;height:17px;}
@@ -3559,13 +3589,13 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
 
       {open && (
         <div className="hw-modal-overlay">
-          <div className="hw-modal pro" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
+          <div className="hw-modal pro hw-fac-azul" style={{ maxWidth: 1360 }} onClick={(e) => e.stopPropagation()}>
             <div className="hw-modal-head"><div className="hw-modal-title"><FileText size={20} /> {editingId ? "Editar factura " + facturas.find((f) => f.id === editingId)?.ncf : <>Nueva factura · próximo NCF <span className="hw-mono">{nextNcf(facturas)}</span></>}</div><button className="hw-close" onClick={() => setOpen(false)}><X size={18} /></button></div>
             <div className="hw-pro-body">
 
               <div className="hw-sec">
                 <div className="hw-sec-title"><FileText size={14} /> Comprobante y cliente</div>
-                <div className="hw-sec-body">
+                <div className="hw-sec-body fac-3">
             <FieldRow label="Tipo de comprobante">
               <select className="hw-select" value={tipoComprobante} onChange={(e) => setTipoComprobante(e.target.value)}>
                 <option>Consumidor Final</option>
@@ -3649,13 +3679,15 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
                 </div>
               </div>
 
-              <div className="hw-sec">
+              <div className="hw-sec fac-full">
                 <div className="hw-sec-title"><Package size={14} /> Productos / servicios</div>
                 <div className="hw-sec-body">
                   <ItemsEditor items={items} setItems={setItems} productos={productos} setProductos={setProductos} />
                 </div>
               </div>
 
+              <div className="hw-fac-bottom">
+                <div className="hw-fac-left">
               <div className="hw-sec">
                 <div className="hw-sec-title"><ClipboardList size={14} /> Nota importante</div>
                 <div className="hw-sec-body">
@@ -3665,12 +3697,24 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
                 </div>
               </div>
 
+
+                  <FacturaInfoCard ncf={editingId ? (facturas.find((f) => f.id === editingId)?.ncf || "") : nextNcf(facturas)} total={totals.total} fecha={fechaFactura} negocio={negocio} />
+                </div>
+                <div className="hw-fac-right">
               <div className="hw-total-box" style={{ display: "block" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, opacity: 0.85, marginBottom: 4 }}><span>Subtotal</span><span>{money(totals.sub)}</span></div>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, opacity: 0.85, marginBottom: 8 }}><span>{aplicaItbis ? "ITBIS (18%)" : "ITBIS (exento)"}</span><span>{money(totals.itbis)}</span></div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(255,255,255,0.25)", paddingTop: 8 }}><span className="lbl">Total</span><span className="val">{money(totals.total)}</span></div>
               </div>
-              <button className="hw-btn" style={{ width: "100%", justifyContent: "center", padding: "12px 15px", fontSize: 14 }} onClick={guardar}>{editingId ? "Actualizar factura" : "Generar factura"}</button>
+
+                  <div className="hw-fac-btns">
+                    <button className="hw-btn hw-fac-cancel" style={{ flex: 1 }} onClick={() => setOpen(false)}>✕ Cancelar</button>
+              <button className="hw-btn" style={{ flex: 1 }} onClick={guardar}>{editingId ? "Actualizar factura" : "Generar factura"}</button>
+                  </div>
+                  <FacturaCodigoBarras ncf={editingId ? (facturas.find((f) => f.id === editingId)?.ncf || "") : nextNcf(facturas)} />
+                </div>
+              </div>
+              <div className="hw-fac-pie">Henriquez Systems Suite - Sistema de Facturación &amp; Gestión<br />Ing. Henriquez 849-393-6337</div>
             </div>
           </div>
         </div>
@@ -3678,6 +3722,78 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
       <PrintPreview doc={printDoc} onClose={() => setPrintDoc(null)} negocio={negocio} productos={productos} />
     </div>
   );
+}
+
+function montoEnLetras(n) {
+  const U = ["cero","uno","dos","tres","cuatro","cinco","seis","siete","ocho","nueve","diez","once","doce","trece","catorce","quince","dieciséis","diecisiete","dieciocho","diecinueve","veinte","veintiuno","veintidós","veintitrés","veinticuatro","veinticinco","veintiséis","veintisiete","veintiocho","veintinueve"];
+  const D = ["","","","treinta","cuarenta","cincuenta","sesenta","setenta","ochenta","noventa"];
+  const C = ["","ciento","doscientos","trescientos","cuatrocientos","quinientos","seiscientos","setecientos","ochocientos","novecientos"];
+  const menos1000 = (x) => {
+    if (x === 0) return "";
+    if (x === 100) return "cien";
+    let t = "";
+    const c = Math.floor(x / 100), r = x % 100;
+    if (c) t += C[c] + (r ? " " : "");
+    if (r < 30) t += r ? U[r] : "";
+    else { const d = Math.floor(r / 10), u = r % 10; t += D[d] + (u ? " y " + U[u] : ""); }
+    return t;
+  };
+  const entero = (x) => {
+    if (x === 0) return "cero";
+    const mm = Math.floor(x / 1000000), mil = Math.floor((x % 1000000) / 1000), r = x % 1000;
+    let t = "";
+    if (mm) t += (mm === 1 ? "un millón" : menos1000(mm).replace(/uno$/, "un").replace(/veintiun$/, "veintiún") + " millones") + ((mil || r) ? " " : "");
+    if (mil) t += (mil === 1 ? "mil" : menos1000(mil).replace(/uno$/, "un").replace(/veintiun$/, "veintiún") + " mil") + (r ? " " : "");
+    if (r) t += menos1000(r);
+    return t;
+  };
+  const v = Math.max(Number(n) || 0, 0);
+  const ent = Math.floor(v + 1e-9), cent = Math.round((v - ent) * 100);
+  const txt = entero(ent);
+  return txt.charAt(0).toUpperCase() + txt.slice(1) + " " + String(cent).padStart(2, "0") + "/100 Pesos Dominicanos.";
+}
+
+function useFacturaAdorno({ ncf, total, fecha, negocio }) {
+  const qrRef = useRef(null);
+  const ref = useMemo(() => {
+    let h = 0; const base = String(ncf) + "|" + Math.round(total * 100);
+    for (let i = 0; i < base.length; i++) h = (h * 31 + base.charCodeAt(i)) >>> 0;
+    return [24, 16, 8, 0].map((sh) => ((h >>> sh) & 255).toString(16).toUpperCase().padStart(2, "0")).join("-");
+  }, [ncf, total]);
+  useEffect(() => {
+    if (qrRef.current) QRCode.toCanvas(qrRef.current, `${negocio.nombre} | ${ncf} | ${ref}`, { width: 96, margin: 1 }, () => {});
+  }, [ncf, ref, negocio.nombre]);
+  return { qrRef, ref, letras: montoEnLetras(total), fechaTxt: fmtFecha(fecha) };
+}
+
+function FacturaInfoCard({ ncf, total, fecha, negocio }) {
+  const a = useFacturaAdorno({ ncf, total, fecha, negocio });
+  return (
+    <div className="hw-fac-info">
+      <div className="hw-fac-info-top">
+        <div className="hw-fac-qr"><canvas ref={a.qrRef}></canvas></div>
+        <div className="hw-fac-info-txt">
+          <div><b>Son:</b> {a.letras}</div>
+          <div><b>Código de referencia:</b> {a.ref}</div>
+          <div><b>Fecha de emisión:</b> {a.fechaTxt}</div>
+        </div>
+      </div>
+      <div className="hw-fac-ley">
+        <b>ESTA FACTURA CONTRIBUYE AL DESARROLLO DEL PAÍS. EL USO ILÍCITO DE ÉSTA SERÁ SANCIONADO DE ACUERDO A LA LEY.</b>
+        <span>Ley No. 11-92 (Código Tributario) y Ley No. 358-05 de Protección de los Derechos del Consumidor: el proveedor debe brindar atención sin discriminación, con respeto, calidez y cordialidad a los usuarios y consumidores.</span>
+      </div>
+    </div>
+  );
+}
+
+function FacturaCodigoBarras({ ncf }) {
+  const barRef = useRef(null);
+  const ahora = new Date();
+  const sello = ahora.getFullYear() + "-" + String(ahora.getMonth() + 1).padStart(2, "0") + "-" + String(ahora.getDate()).padStart(2, "0") + " " + String(ahora.getHours()).padStart(2, "0") + ":" + String(ahora.getMinutes()).padStart(2, "0");
+  useEffect(() => {
+    if (barRef.current) { try { JsBarcode(barRef.current, String(ncf), { format: "CODE128", width: 1.6, height: 46, displayValue: false, margin: 0, lineColor: "#3B4A63" }); } catch (e) {} }
+  }, [ncf]);
+  return (<div className="hw-fac-barras"><svg ref={barRef}></svg><div>{sello}</div></div>);
 }
 
 function nextCot(cotizaciones) {
