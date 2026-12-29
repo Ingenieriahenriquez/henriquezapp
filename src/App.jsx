@@ -1538,15 +1538,23 @@ function Panel({ session }) {
         .hw-sec-body{padding:16px 18px 6px;}
         /* Formulario de factura (PC): distribución en bloques, azul */
         .hw-fac-azul .hw-modal-head{background:linear-gradient(135deg,#0A1E45,#1B4AA0) !important;}
-        .hw-fac-azul .hw-pro-body{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;align-items:start;}
+        .hw-fac-azul .hw-pro-body{display:grid;grid-template-columns:1.45fr 1fr;gap:14px 16px;align-items:start;}
         .hw-fac-azul .hw-sec{margin-bottom:0;}
         .hw-fac-azul .hw-sec-title{background:linear-gradient(135deg,#143A7A,#2A5BB5) !important;border-bottom:3px solid #4A90FF !important;}
         .hw-fac-azul .fac-full,.hw-fac-azul .hw-fac-bottom,.hw-fac-azul .hw-fac-pie{grid-column:1/-1;}
-        .hw-fac-azul .hw-sec-body.fac-3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 14px;}
+        .hw-fac-azul .hw-sec-body.fac-3{display:grid;grid-template-columns:0.8fr 2fr 0.9fr;gap:0 14px;}
         .hw-fac-bottom{display:grid;grid-template-columns:1fr 460px;gap:16px;align-items:start;}
         .hw-fac-left{display:flex;flex-direction:column;gap:14px;}
         .hw-fac-right{display:flex;flex-direction:column;gap:12px;}
         .hw-fac-azul .hw-total-box{background:linear-gradient(160deg,#0F2D63,#1B4AA0) !important;border-left:6px solid #4A90FF !important;margin:0 !important;}
+        .hw-tb-row{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;opacity:.92;margin-bottom:6px;}
+        .hw-tb-desc{gap:10px;}.hw-tb-desc > span:first-child{flex:1;}
+        .hw-tb-pct{display:inline-flex;align-items:center;gap:4px;}
+        .hw-tb-pct input{width:64px;height:28px;border-radius:7px;border:1px solid rgba(255,255,255,.35);background:#fff;color:#0B1220;text-align:right;padding:0 8px;font-size:13.5px;font-weight:600;}
+        .hw-tb-monto{min-width:130px;text-align:right;display:flex;flex-direction:column;align-items:flex-end;line-height:1.25;}
+        .hw-tb-monto small{font-size:11.5px;opacity:.8;}
+        .hw-tb-total{display:flex;justify-content:space-between;align-items:center;border-top:1px solid rgba(255,255,255,.3);padding-top:8px;margin-top:4px;}
+        .hw-tb-usd{text-align:right;font-size:12.5px;opacity:.88;margin-top:4px;}.hw-tb-usd span{opacity:.7;margin-left:4px;}
         .hw-fac-btns{display:flex;gap:12px;}
         .hw-fac-btns .hw-btn{height:46px;justify-content:center;font-size:15px;font-weight:700;border-radius:11px;}
         .hw-fac-btns .hw-fac-cancel{background:linear-gradient(135deg,#C94A4A,#9E2F2F);}
@@ -3310,7 +3318,15 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
   const [avancePct, setAvancePct] = useState("80");
   const [avanceMontoManual, setAvanceMontoManual] = useState("");
   const [notaImportante, setNotaImportante] = useState("");
-  const totals = calcTotal(items.filter((i) => i.nombre), aplicaItbis);
+  const [descPct, setDescPct] = useState("");
+  const tasaUsdFac = Number(negocio.tasaDolar) || 0;
+  const itemsBase = items.filter((i) => i.nombre);
+  const subBruto = calcTotal(itemsBase, aplicaItbis).sub;
+  const pctDescNum = Math.min(Math.max(Number(descPct) || 0, 0), 100);
+  const descMonto = Math.round(subBruto * pctDescNum) / 100;
+  // El descuento se guarda como una línea negativa: así el ITBIS, los reportes, los abonos y la impresión lo respetan solos.
+  const itemsConDesc = descMonto > 0 ? [...itemsBase, { nombre: "DESCUENTO " + pctDescNum + "%", cantidad: 1, precio: -descMonto, esDescuento: true, descPct: pctDescNum }] : itemsBase;
+  const totals = calcTotal(itemsConDesc, aplicaItbis);
   // Avance (adelanto): por defecto el 80 % del total, o el monto exacto que se escriba.
   const avanceCalc = Math.round(totals.total * (Number(avancePct) || 0)) / 100;
   const montoAvanceNum = avanceMontoManual !== "" ? Number(avanceMontoManual) || 0 : avanceCalc;
@@ -3340,6 +3356,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
     setTipoComprobante("Consumidor Final");
     setNcfManualTexto("");
     setItems([{ nombre: "", cantidad: 1, precio: 0 }]);
+    setDescPct("");
     setOpen(true);
   }
 
@@ -3354,7 +3371,9 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
     setNotaImportante(f.notaImportante || "");
     setTipoComprobante(f.tipoComprobante || "Consumidor Final");
     setNcfManualTexto(f.ncfManual ? f.ncf : "");
-    setItems(f.items);
+    const lineaDesc = (f.items || []).find((i) => i.esDescuento);
+    setDescPct(lineaDesc ? String(lineaDesc.descPct || "") : "");
+    setItems((f.items || []).filter((i) => !i.esDescuento));
     setOpen(true);
   }
 
@@ -3369,7 +3388,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
     if (esManual && !ncfManualTexto.trim()) { alert("Escribe el número de comprobante para este tipo de factura."); return; }
     if (editingId) {
       const original = facturas.find((f) => f.id === editingId);
-      const itemsFinales = items.filter((i) => i.nombre);
+      const itemsFinales = itemsConDesc;
       const estadoFinal = original?.estado === "Anulada" || original?.estado === "Abonada" ? original.estado : estadoPago;
       setFacturas(facturas.map((f) => (f.id === editingId ? {
         ...f, fecha: fechaFactura, clienteId: cliente.id, clienteNombre: cliente.nombre, items: itemsFinales, metodo,
@@ -3402,7 +3421,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
     } else {
       let montoAvance = 0;
       if (estadoPago === "Abonada") {
-        const totalAv = calcTotal(items.filter((i) => i.nombre), aplicaItbis).total;
+        const totalAv = calcTotal(itemsConDesc, aplicaItbis).total;
         montoAvance = montoAvanceNum;
         if (!(montoAvance > 0) || montoAvance >= totalAv - 0.009) {
           alert("El avance debe ser mayor que cero y menor que el total de la factura (" + money(totalAv) + ").");
@@ -3411,7 +3430,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
       }
       const nueva = {
         id: uid(), ncf: esManual ? ncfManualTexto.trim() : nextNcf(facturas), clienteId: cliente.id, clienteNombre: cliente.nombre,
-        fecha: fechaFactura, creadoEn: new Date().toISOString(), items: items.filter((i) => i.nombre), metodo, estado: estadoPago, abono: 0, aplicaItbis, notaImportante: notaImportante.trim(),
+        fecha: fechaFactura, creadoEn: new Date().toISOString(), items: itemsConDesc, metodo, estado: estadoPago, abono: 0, aplicaItbis, notaImportante: notaImportante.trim(),
         tipoComprobante, ncfManual: esManual,
       };
       setFacturas([...facturas, nueva]);
@@ -3614,7 +3633,7 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
                 <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 4 }}>Este número lo genera tu sistema de facturación electrónica (aún no está integrado aquí) — escríbelo manualmente por ahora.</div>
               </FieldRow>
             )}
-                  <FieldRow label="Cliente *">
+                  <FieldRow label="Cliente / Negocio *">
                     <div className={intentadoFac && !clienteId ? "hw-falta-wrap" : ""}><SelectorCliente clientes={clientes} value={clienteId} onChange={setClienteId} /></div>
                   </FieldRow>
                   <FieldRow label="Fecha de la factura">
@@ -3702,9 +3721,15 @@ function Facturacion({ facturas, setFacturas, clientes, productos, setProductos,
                 </div>
                 <div className="hw-fac-right">
               <div className="hw-total-box" style={{ display: "block" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, opacity: 0.85, marginBottom: 4 }}><span>Subtotal</span><span>{money(totals.sub)}</span></div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, opacity: 0.85, marginBottom: 8 }}><span>{aplicaItbis ? "ITBIS (18%)" : "ITBIS (exento)"}</span><span>{money(totals.itbis)}</span></div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid rgba(255,255,255,0.25)", paddingTop: 8 }}><span className="lbl">Total</span><span className="val">{money(totals.total)}</span></div>
+                <div className="hw-tb-row"><span>Subtotal</span><span>{money(subBruto)}</span></div>
+                <div className="hw-tb-row hw-tb-desc">
+                  <span>Descuento</span>
+                  <span className="hw-tb-pct"><input type="number" min="0" max="100" step="0.01" placeholder="0" value={descPct} onChange={(e) => setDescPct(e.target.value)} /><b>%</b></span>
+                  <span className="hw-tb-monto">− {money(descMonto)}{tasaUsdFac > 0 && <small>US$ {(descMonto / tasaUsdFac).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</small>}</span>
+                </div>
+                <div className="hw-tb-row"><span>{aplicaItbis ? "ITBIS (18%)" : "ITBIS (exento)"}</span><span>{money(totals.itbis)}</span></div>
+                <div className="hw-tb-total"><span className="lbl">Total</span><span className="val">{money(totals.total)}</span></div>
+                {tasaUsdFac > 0 && <div className="hw-tb-usd">Equivalente: US$ {(totals.total / tasaUsdFac).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span>(tasa RD$ {tasaUsdFac.toLocaleString("es-DO", { minimumFractionDigits: 2 })})</span></div>}
               </div>
 
                   <div className="hw-fac-btns">
